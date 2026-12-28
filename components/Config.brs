@@ -1,5 +1,5 @@
 function Config_NuvioServer() as string
-    return ""
+    return "https://api.nuvio.tv"
 end function
 
 function Config_NuvioWeb() as string
