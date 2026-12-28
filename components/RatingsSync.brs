@@ -140,7 +140,7 @@ function Rate_Send(p as object) as object
 end function
 
 function Watch_Push() as object
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     ops = St_ReadFile("trackops_" + pid)
     if type(ops) <> "roArray" or ops.Count() = 0 then return { ok: true, sent: 0 }
     integ = St_Integrations()

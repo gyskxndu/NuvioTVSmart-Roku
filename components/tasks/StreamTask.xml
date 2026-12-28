@@ -13,6 +13,7 @@
     <script type="text/brightscript" uri="pkg:/components/I18n.brs" />
     <script type="text/brightscript" uri="pkg:/components/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Content.brs" />
     <script type="text/brightscript" uri="pkg:/components/Http.brs" />
     <script type="text/brightscript" uri="pkg:/components/Addon.brs" />
     <script type="text/brightscript" uri="pkg:/components/Streams.brs" />
@@ -21,5 +22,6 @@
     <script type="text/brightscript" uri="pkg:/components/Servers.brs" />
     <script type="text/brightscript" uri="pkg:/components/Plex.brs" />
     <script type="text/brightscript" uri="pkg:/components/Vod.brs" />
+    <script type="text/brightscript" uri="pkg:/components/tasks/Guard.brs" />
     <script type="text/brightscript" uri="pkg:/components/tasks/StreamTask.brs" />
 </component>

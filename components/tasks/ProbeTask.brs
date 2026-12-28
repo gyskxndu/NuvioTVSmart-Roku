@@ -1,5 +1,13 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    if type(m.top.debrid) = "roAssociativeArray"
+        m.top.result = { failed: true, error: text }
+    else
+        m.top.result = { ts: false, size: 0&, type: "", code: 0, url: "", fmt: "" }
+    end if
 end sub
 
 sub execute()

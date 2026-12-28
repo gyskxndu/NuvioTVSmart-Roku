@@ -22,6 +22,14 @@ sub onSheetClosed()
 end sub
 
 sub onSheetChosen()
+    try
+        onSheetChosen_Safe()
+    catch e
+        Ui_Crash("onSheetChosen", e)
+    end try
+end sub
+
+sub onSheetChosen_Safe()
     m.lastAct = "onSheetChosen"
     if not m.sheet.visible then return
     choice = m.sheet.chosen
@@ -210,7 +218,7 @@ sub Cw_MarkWatched(item as object)
     if item.hasField("cwSeason") then s = item.cwSeason
     if item.hasField("cwEpisode") then e = item.cwEpisode
     if s < 0 or e <= 0
-        found = CreateObject("roRegex", ":(\d+):(\d+)$", "").Match(Str_Of(item.videoId))
+        found = Re_Of(":(\d+):(\d+)$", "").Match(Str_Of(item.videoId))
         if found.Count() > 2
             s = found[1].ToInt()
             e = found[2].ToInt()

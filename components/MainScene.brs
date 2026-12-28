@@ -112,6 +112,7 @@ sub init()
     m.global.addField("trackPush", "integer", false)
     m.global.observeField("trackPush", "onTrackPush")
     m.global.addField("stVerBig", "integer", false)
+    m.global.addField("stVerData", "integer", false)
     m.global.addField("gifUrl", "string", false)
     m.global.addField("gifCard", "node", true)
     m.global.observeField("gifCard", "onGifCard")
@@ -228,6 +229,7 @@ sub onStoreIndexDone()
     m.global.storeIndexReady = true
     St_Bump()
     St_Bump("reg_progress_")
+    St_Bump("data")
 end sub
 
 
@@ -257,6 +259,13 @@ sub onPushTimer()
         m.pushTimer.control = "start"
         return
     end if
+    if m.pushClock = invalid
+        m.pushClock = CreateObject("roTimespan")
+    else if m.player.visible and m.pushClock.TotalSeconds() < 60
+        m.pushTimer.control = "start"
+        return
+    end if
+    m.pushClock.Mark()
     m.pushTask = CreateObject("roSGNode", "AccountTask")
     m.pushTask.mode = "nuvioPush"
     m.pushTask.observeField("result", "onPushDone")
@@ -356,6 +365,14 @@ sub Profile_Startup()
 end sub
 
 sub onProfileChosen()
+    try
+        onProfileChosen_Safe()
+    catch e
+        Ui_Crash("onProfileChosen", e)
+    end try
+end sub
+
+sub onProfileChosen_Safe()
     m.lastAct = "onProfileChosen"
     pid = m.profiles.selected
     if pid = "__add"
@@ -465,11 +482,9 @@ sub loadHome()
         m.hero.visible = false
         m.skeleton.visible = m.page = "home"
     end if
-    if m.catalogTask <> invalid
-        m.catalogTask.unobserveField("content")
-        m.catalogTask.unobserveField("early")
-        m.catalogTask.control = "STOP"
-    end if
+    Task_Kill(m.catalogTask, ["content", "early"])
+    m.homeFill = []
+    m.earlyRows = []
     m.catalogTask = CreateObject("roSGNode", "CatalogTask")
     m.catalogTask.observeField("early", "onCatalogsEarly")
     m.catalogTask.observeField("content", "onCatalogsLoaded")
@@ -519,18 +534,136 @@ sub Home_TakeTask_Run(task as object)
 end sub
 
 sub onCatalogsEarly(event as object)
+    try
+        onCatalogsEarly_Safe(event)
+    catch e
+        Ui_Crash("onCatalogsEarly", e)
+    end try
+end sub
+
+sub onCatalogsEarly_Safe(event as object)
     m.lastAct = "onCatalogsEarly"
     task = event.getRoSGNode()
     if m.catalogTask = invalid or not task.isSameNode(m.catalogTask) then return
-    Home_TakeTask(task)
-    data = task.early
+    data = event.getData()
     if type(data) <> "roAssociativeArray" or type(data.rows) <> "roArray" then return
-    content = Home_Build(data.rows, St_Prefs(), Bool_Of(data.cols, false))
+    first = Bool_Of(data.first, true)
+    if first then Home_TakeTask(task)
+    pt = CreateObject("roTimespan")
+    prefs = St_Prefs()
+    modern = Home_Mode() = "modern"
+    engaged = m.homeRows.visible and m.homeRows.content <> invalid and m.homeRows.content.getChildCount() > 0
+    if first and modern and engaged and Home_SameRows(data.rows, prefs) then return
+    if first
+        m.homeFill = []
+        m.earlyRows = []
+    end if
+    cap = 0
+    if modern then cap = 9
+    if not first and modern and engaged
+        Home_AddRows(m.homeRows.content, data.rows, prefs, cap)
+        applyRowSizes(m.homeRows)
+        Home_FillStart()
+        Perf_Log("onCatalogsEarly", pt)
+        return
+    end if
+    if modern
+        rows = data.rows
+    else
+        m.earlyRows.Append(data.rows)
+        rows = m.earlyRows
+    end if
+    content = Home_Build(rows, prefs, Bool_Of(data.cols, false), cap)
     if content = invalid or content.getChildCount() = 0 then return
+    m.homePrefsSig = Home_PrefsSig(prefs)
     Home_Show(content)
+    Home_FillStart()
+end sub
+
+function Home_PrefsSig(prefs as object) as string
+    return FormatJson([prefs.order, prefs.hidden, prefs.titles, prefs.rowSize, Home_Mode(), Bool_Of(St_Pref("hideUnreleased"), false), St_ActivePid()])
+end function
+
+function Home_SameRows(rows as object, prefs as object) as boolean
+    if Str_Of(m.homePrefsSig) = "" or m.homePrefsSig <> Home_PrefsSig(prefs) then return false
+    have = {}
+    root = m.homeRows.content
+    for i = 0 to root.getChildCount() - 1
+        key = Home_RowKey(root.getChild(i))
+        if prefs.hidden.DoesExist(key) then return false
+        have[key] = true
+    end for
+    for each r in rows
+        if type(r) = "roAssociativeArray" and type(r.items) = "roArray" and r.items.Count() > 0
+            key = Str_Of(r.key)
+            if not prefs.hidden.DoesExist(key) and not have.DoesExist(key) then return false
+        end if
+    end for
+    return true
+end function
+
+sub Home_FillStart()
+    if m.homeFill = invalid or m.homeFill.Count() = 0 then return
+    if m.fillTimer = invalid
+        m.fillTimer = m.top.createChild("Timer")
+        m.fillTimer.repeat = true
+        m.fillTimer.duration = 0.08
+        m.fillTimer.observeField("fire", "onFillTimer")
+    end if
+    m.fillTimer.control = "start"
+end sub
+
+sub onFillTimer()
+    if m.homeFill = invalid or m.homeFill.Count() = 0
+        m.fillTimer.control = "stop"
+        return
+    end if
+    if m.player.visible then return
+    pick = 0
+    focused = Home_FocusRow()
+    if focused <> invalid
+        for i = 0 to m.homeFill.Count() - 1
+            if m.homeFill[i].row.isSameNode(focused)
+                pick = i
+                exit for
+            end if
+        end for
+    end if
+    job = m.homeFill[pick]
+    clock = CreateObject("roTimespan")
+    parent = job.row.getParent()
+    if parent <> invalid and m.homeRows.content <> invalid and parent.isSameNode(m.homeRows.content)
+        while job.at < job.items.Count() and clock.TotalMilliseconds() < 10
+            Content_Item(job.row, job.items[job.at])
+            job.at = job.at + 1
+        end while
+        if job.at < job.items.Count() then return
+    end if
+    m.homeFill.Delete(pick)
+end sub
+
+sub Home_FinishRow(old as object, fresh as object)
+    have = old.getChildCount()
+    if have = 0 or fresh.getChildCount() <= have then return
+    if Str_Of(old.getChild(have - 1).metaId) <> Str_Of(fresh.getChild(have - 1).metaId) then return
+    extra = []
+    for i = have to fresh.getChildCount() - 1
+        extra.Push(fresh.getChild(i))
+    end for
+    for each item in extra
+        old.appendChild(item)
+    end for
 end sub
 
 sub onCatalogsLoaded(event as object)
+    try
+        onCatalogsLoaded_Safe(event)
+    catch e
+        Ui_Crash("onCatalogsLoaded", e)
+    end try
+end sub
+
+sub onCatalogsLoaded_Safe(event as object)
     m.lastAct = "onCatalogsLoaded"
     pt = CreateObject("roTimespan")
     m.lastAct = "onCatalogsLoaded"
@@ -543,13 +676,22 @@ sub onCatalogsLoaded_Run(event as object)
     if m.catalogTask = invalid or not task.isSameNode(m.catalogTask) then return
     task.unobserveField("content")
     task.unobserveField("early")
+    content = task.content
+    if Bool_Of(task.crashed, false) and m.homeRows.content <> invalid and m.homeRows.content.getChildCount() > 0
+        m.skeleton.visible = false
+        Home_FillStart()
+        Deep_Try()
+        return
+    end if
     Home_TakeTask(task)
     if task.manifests = invalid or task.manifests.Count() = 0
         m.manifests = []
         m.catalogs = []
         if task.catalogs <> invalid then m.catalogs = task.catalogs
     end if
-    content = task.content
+    m.homeFill = []
+    m.earlyRows = []
+    m.homePrefsSig = Home_PrefsSig(St_Prefs())
     m.skeleton.visible = false
     if content <> invalid and content.getChildCount() > 0
         Home_Show(content)
@@ -585,10 +727,12 @@ function Home_RowSig(row as object) as string
 end function
 
 sub Poster_Localize(root as object)
-    if root = invalid or m.posterMap = invalid then return
+    if root = invalid or m.posterMap = invalid or m.posterMap.Count() = 0 then return
     for i = 0 to root.getChildCount() - 1
         row = root.getChild(i)
-        for j = 0 to row.getChildCount() - 1
+        last = row.getChildCount() - 1
+        if last > 11 then last = 11
+        for j = 0 to last
             item = row.getChild(j)
             local = m.posterMap[item.HDPosterUrl]
             if local <> invalid
@@ -664,9 +808,8 @@ sub onPosterCache(event as object)
     found = task.result
     if type(found) <> "roAssociativeArray" then return
     if m.posterMap = invalid then m.posterMap = {}
-    for each k in found
-        m.posterMap[k] = found[k]
-    end for
+    if m.posterMap.Count() > 600 then m.posterMap = {}
+    m.posterMap.Append(found)
 end sub
 
 sub onUiWatch()
@@ -768,7 +911,11 @@ sub Home_Show_Run(content as object)
         focusRow = -1
         if type(focus) = "roArray" and focus.Count() > 0 and focused then focusRow = focus[0]
         for i = 0 to oldKeys.Count() - 1
-            if i <> focusRow and Home_RowSig(old.getChild(i)) <> Home_RowSig(newRows[i]) then old.replaceChild(newRows[i], i)
+            if i = focusRow
+                Home_FinishRow(old.getChild(i), newRows[i])
+            else if Home_RowSig(old.getChild(i)) <> Home_RowSig(newRows[i])
+                old.replaceChild(newRows[i], i)
+            end if
         end for
         applyRowSizes(m.homeRows)
         Home_Refocus()
@@ -806,7 +953,7 @@ sub showEmptyState(addonCount as integer, failed as integer)
         problems = []
         for each c in m.catalogs
             status = Str_Of(c.status)
-            if status <> "" and status <> "ok" and problems.Count() < 4 then problems.Push(c.name + " (" + TypePlural(c.kind) + "): " + status)
+            if status <> "" and status <> "ok" and problems.Count() < 4 then problems.Push(Str_Of(c.name) + " (" + TypePlural(Str_Of(c.kind)) + "): " + status)
         end for
         if problems.Count() > 0
             m.emptyTitle.text = L("Tus catálogos no cargaron")
@@ -898,6 +1045,14 @@ sub onSettingsLeave()
 end sub
 
 sub onNavChosen()
+    try
+        onNavChosen_Safe()
+    catch e
+        Ui_Crash("onNavChosen", e)
+    end try
+end sub
+
+sub onNavChosen_Safe()
     m.lastAct = "onNavChosen"
     choice = m.nav.chosen
     if m.settingsOpen and choice <> "settings"
@@ -934,6 +1089,14 @@ sub onRowsMove(event as object)
 end sub
 
 sub onRowFocused(event as object)
+    try
+        onRowFocused_Safe(event)
+    catch e
+        Ui_Crash("onRowFocused", e)
+    end try
+end sub
+
+sub onRowFocused_Safe(event as object)
     m.lastAct = "onRowFocused"
     Ambient_Poke()
     Gif_Hide()
@@ -956,6 +1119,14 @@ sub onRowFocused(event as object)
 end sub
 
 sub onHeroDelay()
+    try
+        onHeroDelay_Safe()
+    catch e
+        Ui_Crash("onHeroDelay", e)
+    end try
+end sub
+
+sub onHeroDelay_Safe()
     m.lastAct = "onHeroDelay"
     rows = m.heroRows
     if rows = invalid then return
@@ -981,13 +1152,15 @@ sub Hero_Prefetch(rows as object)
     if below <> invalid and below.getChildCount() > 0 then items.Push(below.getChild(0))
     preload = []
     queue = []
+    maxMeta = 4
+    if Perf_Light() then maxMeta = 1
     for each item in items
         if item.itemType <> "folder" and item.itemType <> "seeall" and item.hasField("metaId")
             meta = m.metaCache[item.metaId]
             d = heroData(item, meta)
             if d.background <> "" then preload.Push({ kind: "bg", url: d.background })
             if d.logo <> "" then preload.Push({ kind: "logo", url: d.logo })
-            if meta = invalid and item.metaId <> "" then queue.Push(item)
+            if meta = invalid and item.metaId <> "" and queue.Count() < maxMeta then queue.Push(item)
         else if item.itemType = "folder" and Str_Of(item.background) <> ""
             preload.Push({ kind: "bg", url: item.background })
         end if
@@ -1016,6 +1189,14 @@ sub Prefetch_Next()
 end sub
 
 sub onPrefetchMeta(event as object)
+    try
+        onPrefetchMeta_Safe(event)
+    catch e
+        Ui_Crash("onPrefetchMeta", e)
+    end try
+end sub
+
+sub onPrefetchMeta_Safe(event as object)
     m.lastAct = "onPrefetchMeta"
     task = event.getRoSGNode()
     meta = task.meta
@@ -1027,6 +1208,14 @@ sub onPrefetchMeta(event as object)
 end sub
 
 sub onRowSelected(event as object)
+    try
+        onRowSelected_Safe(event)
+    catch e
+        Ui_Crash("onRowSelected", e)
+    end try
+end sub
+
+sub onRowSelected_Safe(event as object)
     m.lastAct = "onRowSelected"
     if m.busy then return
     rows = event.getRoSGNode()
@@ -1117,6 +1306,14 @@ sub Folder_Load(title as string, folder as object)
 end sub
 
 sub onFolderLoaded(event as object)
+    try
+        onFolderLoaded_Safe(event)
+    catch e
+        Ui_Crash("onFolderLoaded", e)
+    end try
+end sub
+
+sub onFolderLoaded_Safe(event as object)
     m.lastAct = "onFolderLoaded"
     task = event.getRoSGNode()
     if m.folderTask = invalid or not task.isSameNode(m.folderTask) then return
@@ -1259,7 +1456,7 @@ function Meta_Line(kind as string, meta as object, full = false as boolean) as s
     parts = [TypeLabel(kind)]
     year = Str_Of(meta.releaseInfo)
     if full and LCase(kind) = "movie"
-        day = CreateObject("roRegex", "^(\d{4}-\d{2}-\d{2})", "").Match(Str_Of(meta.released).Trim())
+        day = Re_Of("^(\d{4}-\d{2}-\d{2})", "").Match(Str_Of(meta.released).Trim())
         if day.Count() > 1 then year = Fmt_Date(day[1])
     end if
     if year <> "" then parts.Push(year)
@@ -1279,6 +1476,10 @@ sub onHeroTimer()
         m.hero.data = heroData(item, invalid)
         return
     end if
+    if m.heroTask <> invalid and m.heroTask.state = "run"
+        if m.heroTask.metaId = item.metaId then return
+        Task_Kill(m.heroTask, ["meta"])
+    end if
     m.heroTask = CreateObject("roSGNode", "MetaTask")
     m.heroTask.manifests = m.manifests
     m.heroTask.kind = item.itemType
@@ -1288,6 +1489,14 @@ sub onHeroTimer()
 end sub
 
 sub onHeroMeta(event as object)
+    try
+        onHeroMeta_Safe(event)
+    catch e
+        Ui_Crash("onHeroMeta", e)
+    end try
+end sub
+
+sub onHeroMeta_Safe(event as object)
     m.lastAct = "onHeroMeta"
     task = event.getRoSGNode()
     meta = task.meta
@@ -1302,6 +1511,7 @@ sub onHeroMeta(event as object)
 end sub
 
 sub cacheMeta(id as string, meta as object)
+    if type(meta) <> "roAssociativeArray" or meta.Count() = 0 then return
     if m.metaCacheCount > 80
         m.metaCache = {}
         m.metaCacheCount = 0
@@ -1326,8 +1536,15 @@ end sub
 
 sub cancelBusy()
     m.cloudTask = invalid
+    Task_Kill(m.folderTask, ["content"])
     m.folderTask = invalid
-    m.metaTask = invalid
+    if m.detailsOpen
+        m.ctx.pending = ""
+    else
+        Task_Kill(m.metaTask, ["meta", "comments"])
+        m.metaTask = invalid
+    end if
+    Task_Kill(m.streamTask, ["batch", "streams"])
     m.streamTask = invalid
     m.importTask = invalid
     m.autoPlay = false
@@ -1338,14 +1555,29 @@ sub cancelBusy()
         closePlayer(false)
         return
     end if
-    m.searchFocus = "keyboard"
-    m.searchRoot = CreateObject("roSGNode", "ContentNode")
     hideBusy()
     focusCurrent()
 end sub
 
 sub onMemWarning()
     Dbg_Log("memory warning" + Dbg_Mem())
+    m.metaCache = {}
+    m.metaCacheCount = 0
+    m.prefetchQueue = []
+    m.posterMap = {}
+    Poster_Stop()
+    Gif_Hide()
+    if m.gifArt <> invalid and m.gifPosters.Count() > 0
+        m.gifArt.removeChildrenIndex(m.gifArt.getChildCount(), 0)
+        m.gifPosters = []
+    end if
+    if m.gcClock = invalid
+        m.gcClock = CreateObject("roTimespan")
+        RunGarbageCollector()
+    else if m.gcClock.TotalSeconds() > 30
+        m.gcClock.Mark()
+        RunGarbageCollector()
+    end if
 end sub
 
 sub Launch_Done()
@@ -1355,6 +1587,14 @@ sub Launch_Done()
 end sub
 
 sub onDeepLink()
+    try
+        onDeepLink_Safe()
+    catch e
+        Ui_Crash("onDeepLink", e)
+    end try
+end sub
+
+sub onDeepLink_Safe()
     m.lastAct = "onDeepLink"
     info = m.top.deepLink
     if type(info) <> "roAssociativeArray" or Str_Any(info.contentId) = "" then return
@@ -1383,6 +1623,14 @@ sub Deep_Try()
 end sub
 
 sub onExternalInput()
+    try
+        onExternalInput_Safe()
+    catch e
+        Ui_Crash("onExternalInput", e)
+    end try
+end sub
+
+sub onExternalInput_Safe()
     m.lastAct = "onExternalInput"
     info = m.top.externalInput
     if info = invalid then return
@@ -1400,7 +1648,16 @@ sub reloadWhenIdle()
 end sub
 
 sub onServerChanged()
+    try
+        onServerChanged_Safe()
+    catch e
+        Ui_Crash("onServerChanged", e)
+    end try
+end sub
+
+sub onServerChanged_Safe()
     m.lastAct = "onServerChanged"
+    if m.server = invalid then return
     what = m.server.changed
     if what = "search"
         if m.player.visible then return
@@ -1459,6 +1716,14 @@ sub showKeyboard(kind as string, title as string, text as string, data as object
 end sub
 
 sub onKeyboardButton()
+    try
+        onKeyboardButton_Safe()
+    catch e
+        Ui_Crash("onKeyboardButton", e)
+    end try
+end sub
+
+sub onKeyboardButton_Safe()
     m.lastAct = "onKeyboardButton"
     dlg = m.top.dialog
     if dlg = invalid then return
@@ -1498,6 +1763,14 @@ sub startImport(source as string)
 end sub
 
 sub onImportDone(event as object)
+    try
+        onImportDone_Safe(event)
+    catch e
+        Ui_Crash("onImportDone", e)
+    end try
+end sub
+
+sub onImportDone_Safe(event as object)
     m.lastAct = "onImportDone"
     task = event.getRoSGNode()
     if m.importTask = invalid or not task.isSameNode(m.importTask) then return
@@ -1515,7 +1788,24 @@ sub onImportDone(event as object)
     end if
 end sub
 
+sub Ui_Crash(where as string, e as object)
+    text = Err_Text(e)
+    print "UI ERROR "; where; " "; text
+    Dbg_Log("crash " + where + " " + text.Replace(Chr(10), " | "))
+    if m.busy then hideBusy()
+    if m.skeleton.visible and m.homeRows.content <> invalid then m.skeleton.visible = false
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
+    try
+        return Key_Handle(key, press)
+    catch e
+        Ui_Crash("key " + key, e)
+    end try
+    return true
+end function
+
+function Key_Handle(key as string, press as boolean) as boolean
     if press then m.lastAct = "key " + key + " " + Str_Of(m.page) + "/" + Str_Of(m.area)
     Ambient_Poke()
     if m.ambient.active
@@ -1615,6 +1905,14 @@ sub hideExpanded()
 end sub
 
 sub onExpandTimer()
+    try
+        onExpandTimer_Safe()
+    catch e
+        Ui_Crash("onExpandTimer", e)
+    end try
+end sub
+
+sub onExpandTimer_Safe()
     m.lastAct = "onExpandTimer"
     card = m.global.focusCard
     if card = invalid or m.busy or m.area <> "page" or overlayOpen() then return
@@ -1765,7 +2063,7 @@ function Kb_Text(dlg as object) as string
 end function
 
 sub Logo_Start(item as object)
-    if m.logoTask <> invalid then m.logoTask.unobserveField("logo")
+    Task_Kill(m.logoTask, ["logo"])
     m.logoTask = CreateObject("roSGNode", "LogoTask")
     m.logoTask.kind = item.itemType
     m.logoTask.metaId = item.metaId
@@ -1805,7 +2103,16 @@ sub Update_Start()
 end sub
 
 sub onUpdateResult()
+    try
+        onUpdateResult_Safe()
+    catch e
+        Ui_Crash("onUpdateResult", e)
+    end try
+end sub
+
+sub onUpdateResult_Safe()
     m.lastAct = "onUpdateResult"
+    if m.updateTask = invalid then return
     r = m.updateTask.result
     m.updateTask = invalid
     if type(r) <> "roAssociativeArray" or Str_Of(r.version) = "" then return
@@ -1895,6 +2202,14 @@ sub onProgressTimer()
 end sub
 
 sub onProgressRefreshed(event as object)
+    try
+        onProgressRefreshed_Safe(event)
+    catch e
+        Ui_Crash("onProgressRefreshed", e)
+    end try
+end sub
+
+sub onProgressRefreshed_Safe(event as object)
     m.lastAct = "onProgressRefreshed"
     task = event.getRoSGNode()
     if m.progressTask = invalid or not task.isSameNode(m.progressTask) then return
@@ -1935,6 +2250,14 @@ function Ambient_Allowed() as boolean
 end function
 
 sub onAmbientTimer()
+    try
+        onAmbientTimer_Safe()
+    catch e
+        Ui_Crash("onAmbientTimer", e)
+    end try
+end sub
+
+sub onAmbientTimer_Safe()
     m.lastAct = "onAmbientTimer"
     if m.ambient.active then return
     if not Ambient_Allowed()

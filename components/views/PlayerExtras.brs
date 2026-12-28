@@ -1364,6 +1364,7 @@ sub EpP_Open()
     end for
     m.epZone = "list"
     m.epRows = []
+    m.epLive = {}
     m.epChips = []
     p = m.epPanel
     p.removeChildrenIndex(p.getChildCount(), 0)
@@ -1436,125 +1437,153 @@ end sub
 sub EpP_List()
     m.epList.removeChildrenIndex(m.epList.getChildCount(), 0)
     m.epRows = []
+    m.epLive = {}
     eps = m.epSeasons[m.epSeason].episodes
     if type(eps) <> "roArray" then eps = []
     if m.epIdx >= eps.Count() then m.epIdx = 0
-    accent = m.top.accent
-    for i = 0 to eps.Count() - 1
-        e = eps[i]
-        g = m.epList.createChild("Group")
-        g.translation = [1016, 232 + i * 176]
-        hl = g.createChild("Poster")
-        hl.uri = "pkg:/images/card.9.png"
-        hl.width = 868
-        hl.height = 160
-        hl.translation = [0, -8]
-        ring = g.createChild("Poster")
-        ring.uri = "pkg:/images/iring.9.png"
-        ring.width = 868
-        ring.height = 160
-        ring.translation = [0, -8]
-        ring.blendColor = accent
-        mask = g.createChild("Group")
-        mask.translation = [12, 4]
-        base = mask.createChild("Rectangle")
-        base.width = 240
-        base.height = 135
-        base.color = "0x26262BFF"
-        pic = mask.createChild("Poster")
-        pic.width = 240
-        pic.height = 135
-        pic.loadWidth = 240
-        pic.loadHeight = 135
-        pic.loadDisplayMode = "scaleToZoom"
-        pic.uri = Str_Of(e.thumb)
-        caps = g.createChild("Group")
-        caps.translation = [12, 4]
-        Mask_Caps(caps, 240, 135, 10, "0x0E0E11FF", true)
-        badgeBg = g.createChild("Poster")
-        badgeBg.uri = "pkg:/images/pill34.9.png"
-        badgeBg.width = 64
-        badgeBg.height = 30
-        badgeBg.translation = [20, 12]
-        badgeBg.blendColor = "0x000000C0"
-        badge = g.createChild("Label")
-        badge.font = "font:SmallestBoldSystemFont"
-        badge.font.size = 18
-        badge.color = "0xFFFFFFFF"
-        badge.translation = [20, 12]
-        badge.width = 64
-        badge.height = 30
-        badge.horizAlign = "center"
-        badge.vertAlign = "center"
-        badge.text = Str_Of(e.code)
-        if Str_Of(e.id) = m.epCurrent
-            now = g.createChild("Poster")
-            now.uri = "pkg:/images/c/d38.png"
-            now.width = 34
-            now.height = 34
-            now.translation = [208, 12]
-            now.blendColor = accent
-            pl = g.createChild("Poster")
-            pl.uri = "pkg:/images/s/ic_play_24.png"
-            pl.width = 18
-            pl.height = 18
-            pl.translation = [217, 20]
-            pl.blendColor = "0x0C0C0FFF"
-        else if e.watched = true
-            dot = g.createChild("Poster")
-            dot.uri = "pkg:/images/c/d38.png"
-            dot.width = 34
-            dot.height = 34
-            dot.translation = [208, 12]
-            dot.blendColor = accent
-            chk = g.createChild("Poster")
-            chk.uri = "pkg:/images/s/ic_check_s_24.png"
-            chk.width = 22
-            chk.height = 22
-            chk.translation = [214, 18]
-            chk.blendColor = "0x0D0D0DFF"
-        end if
-        if e.progress <> invalid and e.progress > 0.01
-            tr = g.createChild("Rectangle")
-            tr.translation = [24, 126]
-            tr.width = 216
-            tr.height = 5
-            tr.color = "0xFFFFFF40"
-            fl = g.createChild("Rectangle")
-            fl.translation = [24, 126]
-            pr = e.progress
-            if pr > 1 then pr = 1
-            fl.width = Int(216 * pr)
-            fl.height = 5
-            fl.color = accent
-        end if
-        t = g.createChild("Label")
-        t.font = "font:SmallBoldSystemFont"
-        t.font.size = 27
-        t.color = "0xFFFFFFFF"
-        t.translation = [276, 6]
-        t.width = 570
-        t.text = Str_Of(e.name)
-        d = g.createChild("Label")
-        d.font = "font:SmallestSystemFont"
-        d.font.size = 20
-        d.color = "0x9A9AA6FF"
-        d.translation = [276, 44]
-        d.width = 570
-        d.text = Str_Of(e.meta)
-        o = g.createChild("Label")
-        o.font = "font:SmallestSystemFont"
-        o.font.size = 21
-        o.color = "0xC4C4CCFF"
-        o.translation = [276, 76]
-        o.width = 570
-        o.height = 64
-        o.wrap = true
-        o.maxLines = 2
-        o.text = Str_Of(e.overview)
-        m.epRows.Push({ hl: hl, ring: ring, caps: caps, id: Str_Of(e.id) })
+    m.epData = eps
+    for each e in eps
+        m.epRows.Push({ g: invalid, id: Str_Of(e.id) })
     end for
     EpP_Paint()
+end sub
+
+sub EpP_Window(first as integer)
+    if m.epRows.Count() = 0 then return
+    lo = first - 2
+    if lo < 0 then lo = 0
+    hi = first + 7
+    if hi > m.epRows.Count() - 1 then hi = m.epRows.Count() - 1
+    for each key in m.epLive.Keys()
+        i = m.epLive[key]
+        if i < lo - 3 or i > hi + 3
+            m.epList.removeChild(m.epRows[i].g)
+            m.epRows[i] = { g: invalid, id: m.epRows[i].id }
+            m.epLive.Delete(key)
+        end if
+    end for
+    for i = lo to hi
+        if m.epRows[i].g = invalid
+            EpP_Row(i)
+            m.epLive[i.ToStr()] = i
+        end if
+    end for
+end sub
+
+sub EpP_Row(i as integer)
+    accent = m.top.accent
+    e = m.epData[i]
+    g = m.epList.createChild("Group")
+    g.translation = [1016, 232 + i * 176]
+    hl = g.createChild("Poster")
+    hl.uri = "pkg:/images/card.9.png"
+    hl.width = 868
+    hl.height = 160
+    hl.translation = [0, -8]
+    ring = g.createChild("Poster")
+    ring.uri = "pkg:/images/iring.9.png"
+    ring.width = 868
+    ring.height = 160
+    ring.translation = [0, -8]
+    ring.blendColor = accent
+    mask = g.createChild("Group")
+    mask.translation = [12, 4]
+    base = mask.createChild("Rectangle")
+    base.width = 240
+    base.height = 135
+    base.color = "0x26262BFF"
+    pic = mask.createChild("Poster")
+    pic.width = 240
+    pic.height = 135
+    pic.loadWidth = 240
+    pic.loadHeight = 135
+    pic.loadDisplayMode = "scaleToZoom"
+    pic.uri = Str_Of(e.thumb)
+    caps = g.createChild("Group")
+    caps.translation = [12, 4]
+    Mask_Caps(caps, 240, 135, 10, "0x0E0E11FF", true)
+    badgeBg = g.createChild("Poster")
+    badgeBg.uri = "pkg:/images/pill34.9.png"
+    badgeBg.width = 64
+    badgeBg.height = 30
+    badgeBg.translation = [20, 12]
+    badgeBg.blendColor = "0x000000C0"
+    badge = g.createChild("Label")
+    badge.font = "font:SmallestBoldSystemFont"
+    badge.font.size = 18
+    badge.color = "0xFFFFFFFF"
+    badge.translation = [20, 12]
+    badge.width = 64
+    badge.height = 30
+    badge.horizAlign = "center"
+    badge.vertAlign = "center"
+    badge.text = Str_Of(e.code)
+    if Str_Of(e.id) = m.epCurrent
+        now = g.createChild("Poster")
+        now.uri = "pkg:/images/c/d38.png"
+        now.width = 34
+        now.height = 34
+        now.translation = [208, 12]
+        now.blendColor = accent
+        pl = g.createChild("Poster")
+        pl.uri = "pkg:/images/s/ic_play_24.png"
+        pl.width = 18
+        pl.height = 18
+        pl.translation = [217, 20]
+        pl.blendColor = "0x0C0C0FFF"
+    else if e.watched = true
+        dot = g.createChild("Poster")
+        dot.uri = "pkg:/images/c/d38.png"
+        dot.width = 34
+        dot.height = 34
+        dot.translation = [208, 12]
+        dot.blendColor = accent
+        chk = g.createChild("Poster")
+        chk.uri = "pkg:/images/s/ic_check_s_24.png"
+        chk.width = 22
+        chk.height = 22
+        chk.translation = [214, 18]
+        chk.blendColor = "0x0D0D0DFF"
+    end if
+    if e.progress <> invalid and e.progress > 0.01
+        tr = g.createChild("Rectangle")
+        tr.translation = [24, 126]
+        tr.width = 216
+        tr.height = 5
+        tr.color = "0xFFFFFF40"
+        fl = g.createChild("Rectangle")
+        fl.translation = [24, 126]
+        pr = e.progress
+        if pr > 1 then pr = 1
+        fl.width = Int(216 * pr)
+        fl.height = 5
+        fl.color = accent
+    end if
+    t = g.createChild("Label")
+    t.font = "font:SmallBoldSystemFont"
+    t.font.size = 27
+    t.color = "0xFFFFFFFF"
+    t.translation = [276, 6]
+    t.width = 570
+    t.text = Str_Of(e.name)
+    d = g.createChild("Label")
+    d.font = "font:SmallestSystemFont"
+    d.font.size = 20
+    d.color = "0x9A9AA6FF"
+    d.translation = [276, 44]
+    d.width = 570
+    d.text = Str_Of(e.meta)
+    o = g.createChild("Label")
+    o.font = "font:SmallestSystemFont"
+    o.font.size = 21
+    o.color = "0xC4C4CCFF"
+    o.translation = [276, 76]
+    o.width = 570
+    o.height = 64
+    o.wrap = true
+    o.maxLines = 2
+    o.text = Str_Of(e.overview)
+    m.epRows[i] = { g: g, hl: hl, ring: ring, caps: caps, id: Str_Of(e.id) }
 end sub
 
 sub EpP_Paint()
@@ -1577,7 +1606,15 @@ sub EpP_Paint()
         if c.x + c.w > 820 then off = c.x + c.w - 820
     end if
     m.epChipBox.translation = [1036 - off, 136]
-    for i = 0 to m.epRows.Count() - 1
+    first = m.epIdx - 1
+    if first < 0 then first = 0
+    last = m.epRows.Count() - 4
+    if last < 0 then last = 0
+    if first > last then first = last
+    if m.epLive = invalid then m.epLive = {}
+    EpP_Window(first)
+    for each key in m.epLive
+        i = m.epLive[key]
         r = m.epRows[i]
         on = m.epZone = "list" and i = m.epIdx
         r.ring.visible = on
@@ -1590,11 +1627,6 @@ sub EpP_Paint()
             end for
         end if
     end for
-    first = m.epIdx - 1
-    if first < 0 then first = 0
-    last = m.epRows.Count() - 4
-    if last < 0 then last = 0
-    if first > last then first = last
     m.epList.translation = [0, -first * 176]
 end sub
 
@@ -1602,6 +1634,8 @@ sub EpP_Close()
     m.epPanel.visible = false
     m.epPanel.removeChildrenIndex(m.epPanel.getChildCount(), 0)
     m.epRows = []
+    m.epLive = {}
+    m.epData = []
     m.epChips = []
     showControls("buttons")
 end sub

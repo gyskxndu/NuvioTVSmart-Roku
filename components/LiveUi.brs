@@ -201,7 +201,7 @@ function Live_Sheet(handler as string, choice as string, data as dynamic) as boo
     end if
     if handler = "liveHome"
         key = Str_Of(data.key)
-        pid = Str_Of(St_ActiveProfile().id)
+        pid = Str_Of(St_ActivePid())
         if choice = "watch"
             Live_Select(m.liveHomeItem)
             return true
@@ -922,7 +922,7 @@ end sub
 function Live_HomeSheet(item as object) as boolean
     key = Str_Of(item.channelKey)
     m.liveHomeItem = item
-    pid = Str_Of(St_ActiveProfile().id)
+    pid = Str_Of(St_ActivePid())
     isFav = false
     v = St_Get("iptvFavs_" + pid, invalid)
     if type(v) = "roArray"

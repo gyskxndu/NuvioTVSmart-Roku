@@ -11,5 +11,6 @@
     <script type="text/brightscript" uri="pkg:/components/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/Store.brs" />
     <script type="text/brightscript" uri="pkg:/components/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/components/tasks/Guard.brs" />
     <script type="text/brightscript" uri="pkg:/components/tasks/UpdateTask.brs" />
 </component>

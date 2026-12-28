@@ -1,5 +1,14 @@
 sub init()
-    m.top.functionName = "serve"
+    m.top.functionName = "Serve_Run"
+end sub
+
+sub Serve_Run()
+    try
+        serve()
+    catch e
+        Dbg_Log("server crash " + Str_Of(e.message))
+        sleep(2000)
+    end try
 end sub
 
 sub serve()
@@ -217,13 +226,13 @@ function Srv_State() as object
     end if
     return {
         profiles: St_Profiles()
-        active: St_ActiveProfile().id
+        active: St_ActivePid()
         shared: settings.shared
         addons: addons
         catalogs: cats
         colors: St_Colors()
         rowSizes: St_RowSizes()
-        prefs: { accent: prefs.accent, rowSize: prefs.rowSize, continueWatching: prefs.continueWatching, captions: prefs.captions, autoplayRegex: Str_Of(St_Pref("autoplayRegex")), autoplayMode: Str_Of(St_Pref("autoplayMode")), customPoster: Str_Of(St_Pref("customPoster")), badges: St_Badges(St_ActiveProfile().id).Count() }
+        prefs: { accent: prefs.accent, rowSize: prefs.rowSize, continueWatching: prefs.continueWatching, captions: prefs.captions, autoplayRegex: Str_Of(St_Pref("autoplayRegex")), autoplayMode: Str_Of(St_Pref("autoplayMode")), customPoster: Str_Of(St_Pref("customPoster")), badges: St_Badges(St_ActivePid()).Count() }
         presets: Autoplay_Presets()
         history: St_Progress().Count()
         integrations: Srv_Integrations()
@@ -365,12 +374,12 @@ function Srv_Apply(body as dynamic) as object
         end if
         rules = Badge_Compact(raw)
         if rules.Count() = 0 then return Srv_Fail(res, L("No se encontraron badges válidos en ese JSON."))
-        St_SaveBadges(St_ActiveProfile().id, rules)
-        St_WriteFile("badgefrom_" + St_ActiveProfile().id, "web")
+        St_SaveBadges(St_ActivePid(), rules)
+        St_WriteFile("badgefrom_" + St_ActivePid(), "web")
         res.message = rules.Count().ToStr() + L(" badges importados.")
         res.what = "theme"
     else if act = "clearBadges"
-        St_ClearBadges(St_ActiveProfile().id)
+        St_ClearBadges(St_ActivePid())
         res.message = L("Badges eliminados.")
         res.what = "theme"
     else if act = "nuvioOfficial"

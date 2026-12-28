@@ -225,7 +225,7 @@ function Deb_Pick(files as object, d as object) as dynamic
     s = ToInt(d.s, -1)
     e = ToInt(d.e, -1)
     if s >= 0 and e > 0
-        rx = CreateObject("roRegex", "(^|[^a-z0-9])(s0*" + s.ToStr() + "e0*" + e.ToStr() + "|0*" + s.ToStr() + "x0*" + e.ToStr() + ")([^0-9]|$)", "i")
+        rx = Re_Of("(^|[^a-z0-9])(s0*" + s.ToStr() + "e0*" + e.ToStr() + "|0*" + s.ToStr() + "x0*" + e.ToStr() + ")([^0-9]|$)", "i")
         hits = []
         for each f in playable
             if rx.IsMatch(Deb_Base(f.path)) then hits.Push(f)
@@ -425,7 +425,7 @@ function Deb_TorboxId(v as dynamic) as string
     else if GetInterface(v, "ifToStr") <> invalid
         text = v.ToStr()
     end if
-    found = CreateObject("roRegex", "^\s*([0-9]+)(\.0*)?\s*$", "").Match(text)
+    found = Re_Of("^\s*([0-9]+)(\.0*)?\s*$", "").Match(text)
     if found.Count() > 1 then return found[1]
     return ""
 end function
@@ -449,7 +449,7 @@ function Deb_Raw(v as dynamic) as string
 end function
 
 function Deb_RawId(body as string, field as string) as string
-    found = CreateObject("roRegex", chr(34) + field + chr(34) + "\s*:\s*" + chr(34) + "?([0-9]+)", "").Match(body)
+    found = Re_Of(chr(34) + field + chr(34) + "\s*:\s*" + chr(34) + "?([0-9]+)", "").Match(body)
     if found.Count() > 1 then return found[1]
     return ""
 end function
@@ -461,7 +461,7 @@ function Deb_RawIdNear(body as string, hash as string) as string
     start = at - 4000
     if start < 1 then start = 1
     before = Mid(body, start, at - start)
-    matches = CreateObject("roRegex", chr(34) + "id" + chr(34) + "\s*:\s*" + chr(34) + "?([0-9]+)", "").MatchAll(before)
+    matches = Re_Of(chr(34) + "id" + chr(34) + "\s*:\s*" + chr(34) + "?([0-9]+)", "").MatchAll(before)
     if matches.Count() > 0 then return matches[matches.Count() - 1][1]
     return ""
 end function

@@ -233,7 +233,7 @@ function Poster_Ids(metaId as string, imdb as string, kind as string) as object
 end function
 
 function Poster_Fill(pattern as string, d as object) as string
-    re = CreateObject("roRegex", "\{([a-z_]+(?:\|[a-z_]+)*)(\?)?\}", "")
+    re = Re_Of("\{([a-z_]+(?:\|[a-z_]+)*)(\?)?\}", "")
     out = ""
     rest = pattern
     found = re.Match(rest)
@@ -330,13 +330,13 @@ end function
 
 function Item_Unreleased(data as object, today as string) as boolean
     released = Str_Of(data.released).Trim()
-    dateRe = CreateObject("roRegex", "^(\d{4}-\d{2}-\d{2})", "")
+    dateRe = Re_Of("^(\d{4}-\d{2}-\d{2})", "")
     found = dateRe.Match(released)
     if found.Count() > 1 then return found[1] > today
     info = Str_Of(data.releaseInfo).Trim()
     found = dateRe.Match(info)
     if found.Count() > 1 then return found[1] > today
-    found = CreateObject("roRegex", "\b((19|20)\d{2})\b", "").Match(info)
+    found = Re_Of("\b((19|20)\d{2})\b", "").Match(info)
     if found.Count() > 1 then return found[1].ToInt() > Left(today, 4).ToInt()
     return false
 end function

@@ -19,6 +19,8 @@ sub init()
     m.chipIndex = 0
     m.chips = []
     m.shown = []
+    m.urls = []
+    m.list = invalid
     m.autoFocus = true
     m.grid.observeField("itemSelected", "onSelect")
     m.logo.observeField("loadStatus", "onLogo")
@@ -44,6 +46,7 @@ sub onInfo()
     m.hint.text = L("Arriba para filtrar por addon.")
     m.grid.content = CreateObject("roSGNode", "ContentNode")
     m.shown = []
+    m.urls = []
     buildChips()
     updateStatus()
 end sub
@@ -64,14 +67,17 @@ end sub
 
 sub onStreams()
     m.global.setField("uiAct", "StreamsScreen.onStreams")
+    m.list = invalid
     buildChips()
     buildGrid()
 end sub
 
 function streamList() as object
-    list = m.top.streams
-    if type(list) <> "roArray" then list = []
-    return list
+    if m.list = invalid
+        m.list = m.top.streams
+        if type(m.list) <> "roArray" then m.list = []
+    end if
+    return m.list
 end function
 
 sub buildChips()
@@ -192,11 +198,12 @@ sub buildGrid()
             if not info.showLogo then showLogo = false
         end if
     end if
-    previous = -1
+    previous = ""
     current = m.grid.itemFocused
-    if current >= 0 and current < m.shown.Count() then previous = m.shown[current]
+    if current > 0 and current < m.urls.Count() then previous = m.urls[current]
     root = CreateObject("roSGNode", "ContentNode")
     m.shown = []
+    m.urls = []
     for i = 0 to list.Count() - 1
         s = list[i]
         if m.filter = "" or Txt(s.addon) = m.filter
@@ -210,13 +217,16 @@ sub buildGrid()
             node.addFields({ sname: Txt(s.name), sdesc: Txt(s.desc), saddon: Txt(s.addon), slogo: logo, chips: chips, badges: badges, place: place })
             if node.sname = "" then node.sname = Txt(s.addon)
             m.shown.Push(i)
+            m.urls.Push(Txt(s.url))
         end if
     end for
     m.grid.content = root
     target = 0
-    for j = 0 to m.shown.Count() - 1
-        if m.shown[j] = previous then target = j
-    end for
+    if previous <> ""
+        for j = 0 to m.urls.Count() - 1
+            if m.urls[j] = previous then target = j
+        end for
+    end if
     if m.shown.Count() > 0 then m.grid.jumpToItem = target
     if m.shown.Count() > 0 and m.autoFocus and m.top.isInFocusChain()
         m.zone = "grid"

@@ -311,7 +311,7 @@ function Nuvio_Sync() as object
     Nuvio_Ensure()
     integ = St_Integrations()
     if not Nuvio_Configured(integ) or integ.nuvioAccess = "" then return { ok: false, error: L("No has iniciado sesión en Nuvio.") }
-    if St_SyncDirty(St_ActiveProfile().id).Count() > 0 or St_Get("profilesDirty", false) = true then Nuvio_Push()
+    if St_SyncDirty(St_ActivePid()).Count() > 0 or St_Get("profilesDirty", false) = true then Nuvio_Push()
     rows = Nuvio_Rpc("sync_pull_profiles", {})
     if type(rows) <> "roArray" then return { ok: false, error: L("No se pudieron leer tus perfiles de Nuvio.") }
     profiles = []
@@ -362,7 +362,7 @@ function Nuvio_Sync() as object
         end for
     end if
     St_IntegMigrate()
-    prevActive = Str_Of(St_ActiveProfile().id)
+    prevActive = Str_Of(St_ActivePid())
     St_Set("profiles", profiles)
     s = St_Settings()
     s.shared = false
@@ -621,7 +621,7 @@ function Nuvio_Ms(v as dynamic) as dynamic
     if IsStr(v)
         t = v.Trim()
         if t = "" then return 0&
-        if CreateObject("roRegex", "^[0-9]+$", "").IsMatch(t)
+        if Re_Of("^[0-9]+$", "").IsMatch(t)
             n = ParseJson(t)
             if n <> invalid then return 0& + n
             return 0&
@@ -774,8 +774,8 @@ function Nuvio_Hex(v as dynamic) as string
         t = v.Trim()
         if Left(t, 1) = "#" then t = Mid(t, 2)
         if Len(t) = 8 then t = Mid(t, 3)
-        if Len(t) = 6 and CreateObject("roRegex", "^[0-9a-fA-F]{6}$", "").IsMatch(t) then return UCase(t)
-        if CreateObject("roRegex", "^-?[0-9]+$", "").IsMatch(t) then v = t.ToFloat() else return ""
+        if Len(t) = 6 and Re_Of("^[0-9a-fA-F]{6}$", "").IsMatch(t) then return UCase(t)
+        if Re_Of("^-?[0-9]+$", "").IsMatch(t) then v = t.ToFloat() else return ""
     end if
     if v = invalid then return ""
     n = 0.0 + v
@@ -1240,7 +1240,7 @@ function Nuvio_LibraryRow(row as object) as object
 end function
 
 function Nuvio_DeleteProgress(index as integer) as boolean
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     pending = St_ReadFile("progdel_" + pid)
     if type(pending) <> "roArray" or pending.Count() = 0 then return true
     ids = {}
@@ -2130,7 +2130,7 @@ sub Coll_Move(list as object, i as integer, delta as integer)
 end sub
 
 function Coll_Edit(body as object) as string
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     raw = Coll_Raw(pid)
     op = Str_Of(body.op)
     stamp = CreateObject("roDateTime").AsSeconds().ToStr() + Rnd(9999).ToStr()
@@ -2213,7 +2213,7 @@ function Coll_View(catalogs as dynamic) as object
         end for
     end if
     out = []
-    for each col in Coll_Raw(St_ActiveProfile().id)
+    for each col in Coll_Raw(St_ActivePid())
         if type(col) = "roAssociativeArray"
             folders = []
             if type(col.folders) = "roArray"

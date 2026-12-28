@@ -948,7 +948,7 @@ function totalTime() as float
 end function
 
 function runtimeOf(text as string) as integer
-    re = CreateObject("roRegex", "(\d+)\s*h(?:\s*(\d+)\s*m)?|(\d+)\s*(?:m\b|min)", "i")
+    re = Re_Of("(\d+)\s*h(?:\s*(\d+)\s*m)?|(\d+)\s*(?:m\b|min)", "i")
     found = re.Match(text)
     if found.Count() = 0 then return 0
     if found.Count() > 1 and found[1] <> ""
@@ -1647,7 +1647,6 @@ sub onState()
 end sub
 
 sub onPosition()
-    m.global.setField("uiAct", "PlayerScreen.onPosition")
     try
         onPosition_Run()
     catch e

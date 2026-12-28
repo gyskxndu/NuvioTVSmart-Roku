@@ -1,5 +1,5 @@
 function Vod_Pid() as string
-    return Str_Of(St_ActiveProfile().id)
+    return Str_Of(St_ActivePid())
 end function
 
 function Vod_Pointer() as string

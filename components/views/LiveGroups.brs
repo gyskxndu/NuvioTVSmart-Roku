@@ -98,7 +98,7 @@ end function
 
 function Groups_Initial() as integer
     if Bool_Of(m.prefs.lastGroup, true)
-        last = Str_Of(St_Get("iptvLastGroup_" + St_ActiveProfile().id, ""))
+        last = Str_Of(St_Get("iptvLastGroup_" + St_ActivePid(), ""))
         if last <> ""
             idx = Groups_FindLabel(last)
             if idx >= 0 and not Bool_Of(m.groups[idx].locked, false) and m.groups[idx].count > 0 then return idx
@@ -288,7 +288,7 @@ sub Groups_Pick(idx as integer)
         return
     end if
     m.groupIdx = idx
-    St_Set("iptvLastGroup_" + St_ActiveProfile().id, grp.label)
+    St_Set("iptvLastGroup_" + St_ActivePid(), grp.label)
     m.groupPanel.visible = false
     m.zone = "grid"
     m.top.event = { action: "panel", on: false }

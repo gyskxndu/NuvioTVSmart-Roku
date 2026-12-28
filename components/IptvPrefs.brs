@@ -4,7 +4,7 @@ end function
 
 function Iptv_Prefs() as object
     d = Iptv_PrefDefaults()
-    p = St_Get("iptvPrefs_" + Str_Of(St_ActiveProfile().id), invalid)
+    p = St_Get("iptvPrefs_" + Str_Of(St_ActivePid()), invalid)
     if type(p) = "roAssociativeArray"
         for each k in p
             d[k] = p[k]
@@ -14,7 +14,7 @@ function Iptv_Prefs() as object
 end function
 
 sub Iptv_SetPref(name as string, value as dynamic)
-    key = "iptvPrefs_" + Str_Of(St_ActiveProfile().id)
+    key = "iptvPrefs_" + Str_Of(St_ActivePid())
     p = St_Get(key, invalid)
     if type(p) <> "roAssociativeArray" then p = {}
     p[name] = value
@@ -22,13 +22,13 @@ sub Iptv_SetPref(name as string, value as dynamic)
 end sub
 
 function Iptv_Store(kind as string) as object
-    v = St_Get("iptv" + kind + "_" + Str_Of(St_ActiveProfile().id), invalid)
+    v = St_Get("iptv" + kind + "_" + Str_Of(St_ActivePid()), invalid)
     if type(v) = "roAssociativeArray" then return v
     return {}
 end function
 
 sub Iptv_SaveStore(kind as string, v as object)
-    St_Set("iptv" + kind + "_" + Str_Of(St_ActiveProfile().id), v)
+    St_Set("iptv" + kind + "_" + Str_Of(St_ActivePid()), v)
 end sub
 
 function Iptv_SizeSpec(size as string) as object
@@ -50,13 +50,13 @@ sub Iptv_FontSizes(root as object, sizes as object)
 end sub
 
 function Iptv_Reminders() as object
-    v = St_Get("iptvReminders_" + Str_Of(St_ActiveProfile().id), invalid)
+    v = St_Get("iptvReminders_" + Str_Of(St_ActivePid()), invalid)
     if type(v) = "roArray" then return v
     return []
 end function
 
 sub Iptv_SaveReminders(list as object)
-    St_Set("iptvReminders_" + Str_Of(St_ActiveProfile().id), list)
+    St_Set("iptvReminders_" + Str_Of(St_ActivePid()), list)
 end sub
 
 function Iptv_ReminderMap() as object

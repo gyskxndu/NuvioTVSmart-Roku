@@ -71,7 +71,7 @@ sub Disc_Show()
         m.discoverStatus.visible = true
         return
     end if
-    saved = Str_Of(St_Get("discoverCat_" + St_ActiveProfile().id, ""))
+    saved = Str_Of(St_Get("discoverCat_" + St_ActivePid(), ""))
     pick = cats[0]
     for each c in cats
         if c.key = saved then pick = c
@@ -84,7 +84,7 @@ sub Disc_Show()
 end sub
 
 sub Disc_OpenKey(key as string)
-    St_Set("discoverCat_" + St_ActiveProfile().id, key)
+    St_Set("discoverCat_" + St_ActivePid(), key)
     m.disc.ready = false
     m.disc.sig = ""
     m.area = "page"
@@ -153,6 +153,14 @@ sub Disc_Load(reset as boolean)
 end sub
 
 sub onDiscoverResult(event as object)
+    try
+        onDiscoverResult_Safe(event)
+    catch e
+        Ui_Crash("onDiscoverResult", e)
+    end try
+end sub
+
+sub onDiscoverResult_Safe(event as object)
     m.lastAct = "onDiscoverResult"
     task = event.getRoSGNode()
     if m.discTask = invalid or not task.isSameNode(m.discTask) then return
@@ -226,6 +234,14 @@ sub onDiscoverFocused()
 end sub
 
 sub onDiscoverBar()
+    try
+        onDiscoverBar_Safe()
+    catch e
+        Ui_Crash("onDiscoverBar", e)
+    end try
+end sub
+
+sub onDiscoverBar_Safe()
     m.lastAct = "onDiscoverBar"
     ev = m.discoverBar.event
     if ev = invalid then return
@@ -291,7 +307,7 @@ sub Disc_Chosen(chip as string, choice as string)
     if chip = "type"
         if choice <> m.disc.kind
             m.disc.kind = choice
-            saved = Str_Of(St_Get("discoverCat_" + St_ActiveProfile().id, ""))
+            saved = Str_Of(St_Get("discoverCat_" + St_ActivePid(), ""))
             pick = invalid
             for each c in m.disc.cats
                 if c.kind = choice and (pick = invalid or c.key = saved) then pick = c
@@ -305,7 +321,7 @@ sub Disc_Chosen(chip as string, choice as string)
         if choice <> m.disc.catKey
             m.disc.catKey = choice
             m.disc.genre = ""
-            St_Set("discoverCat_" + St_ActiveProfile().id, choice)
+            St_Set("discoverCat_" + St_ActivePid(), choice)
             Disc_Chips()
             Disc_Load(true)
         end if

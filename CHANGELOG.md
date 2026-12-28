@@ -4,6 +4,32 @@ All notable changes to Nuvio TV for Roku are listed here. This changelog only co
 
 **English** · [Español](CHANGELOG.es.md)
 
+## [Unreleased] - fork: faster and more stable
+
+Changes made in this fork on 2026-12-28, on top of 0.2.2. No features were removed.
+
+### Performance
+- **Home**: rows are built once and added as catalogs arrive, instead of rebuilding every row each time one more catalog answered. Only the posters near the screen are created first; the rest are filled in small steps, starting with the row you're on.
+- **Home reload**: coming back from Settings no longer rebuilds rows that haven't changed.
+- **Series page and Episodes panel in the player**: only the episodes near the screen are created, instead of every episode in the season.
+- **Posters**: less work per poster while the focus moves or a card expands.
+- **Background tasks** read their translations from the package instead of copying the whole table from the screen every time.
+- **Settings** are read without copying them all each time, and saving something like progress or watched marks no longer makes the channel read all the settings again. Settings that didn't change aren't written to the registry again.
+- **Sources**: merging, sorting and showing the list is faster, and the list is no longer built twice.
+- **Old requests** (details, trailers, sources, logos) are stopped when you leave a title.
+- **While a video plays**, progress is sent to your Nuvio account at most once a minute. It's still saved on the Roku every 10 seconds.
+- **Light performance mode** with Automatic corners uses the cheaper rounded corners.
+
+### Fixed
+- The channel closed when an addon sent a source's file size as text.
+- An error in a background task closed the whole channel. Now it's written to the log and only that request fails.
+- Errors in the main screen events are written to the log instead of closing the channel.
+- After pressing Back while details were loading, Play could stay on "Loading" forever.
+- Pressing Back on a loading message disconnected the search results from the screen.
+- While more sources were loading, the focus could jump to a different source than the one you were on.
+- If Roku warns about low memory, the channel frees its caches.
+- 98 references to functions that weren't available in the component that used them.
+
 ## [0.2.2] - 2026-12-22
 
 ### Added

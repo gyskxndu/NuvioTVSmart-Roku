@@ -1,5 +1,9 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    m.top.result = {}
 end sub
 
 sub execute()

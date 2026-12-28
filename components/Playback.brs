@@ -32,7 +32,12 @@ sub openDetails(item as object)
         originalLang: ""
         nextAuto: false
     }
+    Task_Kill(m.trailerTask, ["result"])
     m.trailerTask = invalid
+    Task_Kill(m.metaTask, ["meta", "comments"])
+    Task_Kill(m.commentTask, ["meta", "comments"])
+    m.commentTask = invalid
+    if m.heroTask <> invalid and m.heroTask.state = "run" then Task_Kill(m.heroTask, ["meta"])
     if Left(m.ctx.metaId, 2) = "tt" then m.ctx.imdb = m.ctx.metaId
     m.detailsOpen = true
     Gif_Hide()
@@ -74,7 +79,11 @@ sub closeDetails(refocus as boolean)
     m.detailsOpen = false
     m.details.visible = false
     m.details.trailer = {}
+    Task_Kill(m.metaTask, ["meta", "comments"])
     m.metaTask = invalid
+    Task_Kill(m.commentTask, ["meta", "comments"])
+    m.commentTask = invalid
+    Task_Kill(m.trailerTask, ["result"])
     m.trailerTask = invalid
     if refocus
         if m.page = "home" then refreshContinueRow()
@@ -93,6 +102,14 @@ sub onDetailsBack()
 end sub
 
 sub onDetailsMeta(event as object)
+    try
+        onDetailsMeta_Safe(event)
+    catch e
+        Ui_Crash("onDetailsMeta", e)
+    end try
+end sub
+
+sub onDetailsMeta_Safe(event as object)
     m.lastAct = "onDetailsMeta"
     task = event.getRoSGNode()
     if m.metaTask = invalid or not task.isSameNode(m.metaTask) then return
@@ -166,6 +183,14 @@ sub onDetailsMeta(event as object)
 end sub
 
 sub onDetailsComments(event as object)
+    try
+        onDetailsComments_Safe(event)
+    catch e
+        Ui_Crash("onDetailsComments", e)
+    end try
+end sub
+
+sub onDetailsComments_Safe(event as object)
     m.lastAct = "onDetailsComments"
     task = event.getRoSGNode()
     if m.commentTask = invalid or not task.isSameNode(m.commentTask) then return
@@ -297,6 +322,14 @@ sub renderDetailButtons()
 end sub
 
 sub onDetailsSelected()
+    try
+        onDetailsSelected_Safe()
+    catch e
+        Ui_Crash("onDetailsSelected", e)
+    end try
+end sub
+
+sub onDetailsSelected_Safe()
     m.lastAct = "onDetailsSelected"
     if m.busy then return
     runDetailAction(m.details.selected)
@@ -699,12 +732,16 @@ function sortEpisodes(eps as object) as object
     for each e in eps
         n = ToInt(e.episode, 0)
         idx = out.Count()
-        for i = 0 to out.Count() - 1
-            if n < ToInt(out[i].episode, 0)
-                idx = i
-                exit for
+        if idx > 0
+            if n < ToInt(out[idx - 1].episode, 0)
+                for i = 0 to out.Count() - 1
+                    if n < ToInt(out[i].episode, 0)
+                        idx = i
+                        exit for
+                    end if
+                end for
             end if
-        end for
+        end if
         out.Push(e)
         j = out.Count() - 1
         while j > idx
@@ -723,6 +760,10 @@ function episodeTitle(v as object) as string
 end function
 
 sub fetchStreams()
+    Task_Kill(m.streamTask, ["batch", "streams"])
+    m.streamTask = invalid
+    Task_Kill(m.subtitleTask, ["subs"])
+    m.subtitleTask = invalid
     ids = m.ctx.videoIds
     if type(ids) <> "roArray" or ids.Count() = 0 then ids = [m.ctx.videoId]
     m.ctx.subs = []
@@ -743,6 +784,7 @@ sub fetchStreams()
     m.autoTimer.control = "stop"
     pre = m.prefetch
     m.prefetch = invalid
+    if pre <> invalid and pre.videoId <> m.ctx.videoId then Task_Kill(pre.task, [])
     if pre <> invalid and pre.videoId = m.ctx.videoId and pre.task <> invalid
         m.streamTask = pre.task
         m.streamTask.observeField("batch", "onStreamBatch")
@@ -838,6 +880,14 @@ function reusableLink() as dynamic
 end function
 
 sub onSubsLoaded(event as object)
+    try
+        onSubsLoaded_Safe(event)
+    catch e
+        Ui_Crash("onSubsLoaded", e)
+    end try
+end sub
+
+sub onSubsLoaded_Safe(event as object)
     m.lastAct = "onSubsLoaded"
     task = event.getRoSGNode()
     if m.ctx = invalid or Str_Of(task.tag) <> Str_Of(m.ctx.videoId) then return
@@ -860,7 +910,35 @@ sub onSubsLoaded(event as object)
 end sub
 
 sub mergeStreams(incoming as object)
-    if incoming = invalid then return
+    if incoming = invalid or incoming.Count() = 0 then return
+    sorted = true
+    last = ToInt(incoming[0].order, 0)
+    for each s in incoming
+        at = ToInt(s.order, 0)
+        if at < last then sorted = false
+        last = at
+    end for
+    if sorted
+        merged = []
+        pool = m.ctx.pool
+        i = 0
+        n = pool.Count()
+        for each s in incoming
+            at = ToInt(s.order, 0)
+            while i < n
+                if ToInt(pool[i].order, 0) > at then exit while
+                merged.Push(pool[i])
+                i = i + 1
+            end while
+            merged.Push(s)
+        end for
+        while i < n
+            merged.Push(pool[i])
+            i = i + 1
+        end while
+        m.ctx.pool = merged
+        return
+    end if
     for each s in incoming
         idx = m.ctx.pool.Count()
         for i = 0 to m.ctx.pool.Count() - 1
@@ -904,7 +982,6 @@ sub syncStreams()
     end if
     if m.player.visible
         m.player.sources = sourceLabels()
-    m.player.sourceCards = sourceCards()
         m.player.sourceCards = sourceCards()
         m.player.sourceIndex = ToInt(m.ctx.sourceIndex, 0)
     end if
@@ -915,6 +992,14 @@ sub syncStreams()
 end sub
 
 sub onStreamBatch(event as object)
+    try
+        onStreamBatch_Safe(event)
+    catch e
+        Ui_Crash("onStreamBatch", e)
+    end try
+end sub
+
+sub onStreamBatch_Safe(event as object)
     m.lastAct = "onStreamBatch"
     task = event.getRoSGNode()
     if m.streamTask = invalid or not task.isSameNode(m.streamTask) then return
@@ -929,6 +1014,14 @@ sub onStreamBatch(event as object)
 end sub
 
 sub onAutoTimer()
+    try
+        onAutoTimer_Safe()
+    catch e
+        Ui_Crash("onAutoTimer", e)
+    end try
+end sub
+
+sub onAutoTimer_Safe()
     m.lastAct = "onAutoTimer"
     if m.ctx.decided or not m.ctx.loading then return
     m.ctx.timerFired = true
@@ -936,6 +1029,14 @@ sub onAutoTimer()
 end sub
 
 sub onStreamsLoaded(event as object)
+    try
+        onStreamsLoaded_Safe(event)
+    catch e
+        Ui_Crash("onStreamsLoaded", e)
+    end try
+end sub
+
+sub onStreamsLoaded_Safe(event as object)
     m.lastAct = "onStreamsLoaded"
     Streams_Done(event.getRoSGNode())
 end sub
@@ -1024,12 +1125,21 @@ end sub
 sub closeStreams(refocus as boolean)
     m.streamsOpen = false
     m.streamsScreen.visible = false
+    Task_Kill(m.streamTask, ["batch", "streams"])
     m.streamTask = invalid
     m.autoTimer.control = "stop"
     if refocus then focusCurrent()
 end sub
 
 sub onStreamsEvent()
+    try
+        onStreamsEvent_Safe()
+    catch e
+        Ui_Crash("onStreamsEvent", e)
+    end try
+end sub
+
+sub onStreamsEvent_Safe()
     m.lastAct = "onStreamsEvent"
     ev = m.streamsScreen.event
     if ev = invalid then return
@@ -1143,6 +1253,14 @@ function Probe_Needed(url as string) as boolean
 end function
 
 sub onProbeResult(event as object)
+    try
+        onProbeResult_Safe(event)
+    catch e
+        Ui_Crash("onProbeResult", e)
+    end try
+end sub
+
+sub onProbeResult_Safe(event as object)
     m.lastAct = "onProbeResult"
     task = event.getRoSGNode()
     if m.probeTask = invalid or not task.isSameNode(m.probeTask) then return
@@ -1245,6 +1363,14 @@ sub Subs_ForStream(s as object)
 end sub
 
 sub onSubsWait()
+    try
+        onSubsWait_Safe()
+    catch e
+        Ui_Crash("onSubsWait", e)
+    end try
+end sub
+
+sub onSubsWait_Safe()
     m.lastAct = "onSubsWait"
     if m.ctx = invalid then return
     m.ctx.subsWaited = true
@@ -1411,7 +1537,10 @@ sub launchAttempt()
     if s = invalid then return
     attempts = m.ctx.attempts
     if type(attempts) <> "roArray" or attempts.Count() = 0 then attempts = [{ url: s.url, fmt: "" }]
-    attempt = attempts[ToInt(m.ctx.attempt, 0)]
+    at = ToInt(m.ctx.attempt, 0)
+    if at >= attempts.Count() then at = attempts.Count() - 1
+    if at < 0 then at = 0
+    attempt = attempts[at]
     content = CreateObject("roSGNode", "ContentNode")
     content.url = attempt.url
     content.title = m.ctx.title
@@ -1544,11 +1673,11 @@ function playbackFailureText(message as string) as string
     s = m.ctx.playingStream
     text = L("Este enlace no funcionó en Roku (") + message + L("). Prueba con otra fuente de la lista.")
     if s <> invalid and not Device_Can4K()
-        re = CreateObject("roRegex", "2160|\b4k\b|\buhd\b", "i")
+        re = Re_Of("2160|\b4k\b|\buhd\b", "i")
         if re.IsMatch(Stream_SearchText(s)) then text = L("Este enlace es 4K y tu Roku o tu TV no está en modo 4K. Elige una fuente 1080p o menor.")
     end if
     if s <> invalid and not Device_CanHevc()
-        re2 = CreateObject("roRegex", "\b(x265|hevc|h\.?265|10bit|10-bit|hdr|hdr10)\b", "i")
+        re2 = Re_Of("\b(x265|hevc|h\.?265|10bit|10-bit|hdr|hdr10)\b", "i")
         if re2.IsMatch(Stream_SearchText(s)) then text = L("Este enlace es HEVC (x265) y tu Roku no puede reproducir ese formato. Elige una fuente x264 o H.264.")
     end if
     return text
@@ -1716,8 +1845,14 @@ sub Player_Event()
             playNext(nxt)
         end if
     else if kind = "episodes" and ev.inPlayer = true and isSeries()
-        if m.details.extra = invalid or type(m.details.extra.seasons) <> "roArray" or m.details.extra.seasons.Count() = 0 then Details_Extra()
-        m.player.episodes = { seasons: m.details.extra.seasons, current: Str_Of(m.ctx.videoId) }
+        ex = m.details.extra
+        ready = false
+        if type(ex) = "roAssociativeArray" and type(ex.seasons) = "roArray" then ready = ex.seasons.Count() > 0
+        if not ready
+            Details_Extra()
+            ex = m.details.extra
+        end if
+        if type(ex) = "roAssociativeArray" then m.player.episodes = { seasons: ex.seasons, current: Str_Of(m.ctx.videoId) }
     else if kind = "pickEpisode"
         saveProgress()
         m.autoCount = 0
@@ -1804,6 +1939,14 @@ sub Extras_Run(mode as string, params as object)
 end sub
 
 sub onExtrasResult(event as object)
+    try
+        onExtrasResult_Safe(event)
+    catch e
+        Ui_Crash("onExtrasResult", e)
+    end try
+end sub
+
+sub onExtrasResult_Safe(event as object)
     m.lastAct = "onExtrasResult"
     task = event.getRoSGNode()
     r = task.result
@@ -1888,6 +2031,14 @@ sub playNext(nxt as object)
 end sub
 
 sub onPlayerVideoState()
+    try
+        onPlayerVideoState_Safe()
+    catch e
+        Ui_Crash("onPlayerVideoState", e)
+    end try
+end sub
+
+sub onPlayerVideoState_Safe()
     m.lastAct = "onPlayerVideoState"
     if not m.player.visible then return
     state = m.playerVideo.state
@@ -1923,6 +2074,14 @@ sub scrobble(action as string)
 end sub
 
 sub onPlayerPosition()
+    try
+        onPlayerPosition_Safe()
+    catch e
+        Ui_Crash("onPlayerPosition", e)
+    end try
+end sub
+
+sub onPlayerPosition_Safe()
     m.lastAct = "onPlayerPosition"
     if not m.player.visible then return
     current = Int(Play_Pos())
@@ -2094,6 +2253,7 @@ sub closePlayer_Run(save as boolean)
     Pipe_Stop()
     if m.ctx <> invalid and m.ctx.DoesExist("decided") and not Bool_Of(m.ctx.decided, true)
         m.ctx.decided = true
+        Task_Kill(m.streamTask, ["batch", "streams"])
         m.streamTask = invalid
         m.autoTimer.control = "stop"
     end if
@@ -2134,6 +2294,14 @@ sub startTrailerLookup(meta as object)
 end sub
 
 sub onTrailerFound(event as object)
+    try
+        onTrailerFound_Safe(event)
+    catch e
+        Ui_Crash("onTrailerFound", e)
+    end try
+end sub
+
+sub onTrailerFound_Safe(event as object)
     m.lastAct = "onTrailerFound"
     task = event.getRoSGNode()
     if m.trailerTask = invalid or not task.isSameNode(m.trailerTask) then return
@@ -2171,6 +2339,14 @@ sub onTrailerEvent()
 end sub
 
 sub onStallTimer()
+    try
+        onStallTimer_Safe()
+    catch e
+        Ui_Crash("onStallTimer", e)
+    end try
+end sub
+
+sub onStallTimer_Safe()
     m.lastAct = "onStallTimer"
     if m.ctx = invalid or not m.player.visible or m.ctx.playingStream = invalid then return
     video = m.playerVideo

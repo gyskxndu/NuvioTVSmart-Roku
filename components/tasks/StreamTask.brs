@@ -1,5 +1,9 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    m.top.streams = []
 end sub
 
 sub execute()
@@ -34,7 +38,7 @@ sub execute()
     end for
     torrents = []
     rules = []
-    if Bool_Of(St_Pref("fusionBadges"), true) then rules = Badge_Compile(St_Badges(St_ActiveProfile().id))
+    if Bool_Of(St_Pref("fusionBadges"), true) then rules = Badge_Compile(St_Badges(St_ActivePid()))
     sizeBadges = Bool_Of(St_Pref("sizeBadges"), true)
 
     buckets = []

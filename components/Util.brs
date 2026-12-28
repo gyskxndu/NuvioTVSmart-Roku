@@ -1,3 +1,31 @@
+function Re_Of(pattern as string, flags as string) as dynamic
+    if m.reCache = invalid
+        m.reCache = {}
+        m.reCache.SetModeCaseSensitive()
+        m.reCount = 0
+    end if
+    key = flags + "|" + pattern
+    re = m.reCache[key]
+    if re <> invalid then return re
+    re = CreateObject("roRegex", pattern, flags)
+    if re = invalid then return invalid
+    if m.reCount >= 160
+        m.reCache.Clear()
+        m.reCount = 0
+    end if
+    m.reCache[key] = re
+    m.reCount = m.reCount + 1
+    return re
+end function
+
+sub Task_Kill(task as dynamic, fields as object)
+    if task = invalid then return
+    for each name in fields
+        task.unobserveField(name)
+    end for
+    task.control = "STOP"
+end sub
+
 function IsStr(v as dynamic) as boolean
     if v = invalid then return false
     return GetInterface(v, "ifString") <> invalid
@@ -76,7 +104,7 @@ function Num_Whole(d as double) as string
 end function
 
 function Num_Exact(text as string) as string
-    found = CreateObject("roRegex", "^\s*(-?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?\s*$", "").Match(text)
+    found = Re_Of("^\s*(-?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?\s*$", "").Match(text)
     if found.Count() < 2 then return ""
     whole = found[2]
     frac = ""
@@ -104,7 +132,7 @@ function Json_Parse(text as string) as dynamic
 end function
 
 function Json_FixIds(text as string) as string
-    re = CreateObject("roRegex", "(" + chr(34) + "[A-Za-z]*ListId" + chr(34) + "\s*:\s*)(-?[0-9][0-9.eE+-]*)", "")
+    re = Re_Of("(" + chr(34) + "[A-Za-z]*ListId" + chr(34) + "\s*:\s*)(-?[0-9][0-9.eE+-]*)", "")
     out = ""
     rest = text
     while true
@@ -120,13 +148,13 @@ end function
 function Str_OneLine(v as dynamic) as string
     text = Str_Of(v).Trim()
     if text = "" then return ""
-    re = CreateObject("roRegex", "\s*[\r\n]+\s*", "")
+    re = Re_Of("\s*[\r\n]+\s*", "")
     return re.ReplaceAll(text, "  ·  ")
 end function
 
 function Str_FirstLine(v as dynamic) as string
     text = Str_Of(v).Trim()
-    re = CreateObject("roRegex", "[\r\n]+", "")
+    re = Re_Of("[\r\n]+", "")
     parts = re.Split(text)
     if parts.Count() = 0 then return ""
     return parts[0].Trim()
@@ -351,7 +379,7 @@ function Addon_ImdbId(meta as dynamic) as string
     candidates = [meta.imdb_id, meta.imdbId, meta.imdb, meta.id]
     hints = meta.behaviorHints
     if type(hints) = "roAssociativeArray" then candidates.Push(hints.defaultVideoId)
-    re = CreateObject("roRegex", "^tt\d+$", "")
+    re = Re_Of("^tt\d+$", "")
     for each c in candidates
         if IsStr(c)
             if re.IsMatch(c) then return c
@@ -589,21 +617,21 @@ function Lang_Variant(rawLang as string, labelHint = "" as string, extraHint = "
     if combined.Trim() <> ""
         if m.langVarRe = invalid
             m.langVarRe = {
-                ptBr: CreateObject("roRegex", "\b(pt-?br|pob|bra[zs]il(ian)?|dublado)\b", "i")
-                ptPt: CreateObject("roRegex", "\b(pt-?pt|portugal|iberian|european\s*portuguese)\b", "i")
-                es419: CreateObject("roRegex", "\b(es-?419|es-?la|latam|latin[oa]?|mexico|argentin)\b", "i")
-                esEs: CreateObject("roRegex", "\b(es-?es|castellano|spain|españa)\b", "i")
-                zhCn: CreateObject("roRegex", "\b(simplified|zh-?cn|zh-?hans|chs)\b", "i")
-                zhTw: CreateObject("roRegex", "\b(traditional|zh-?tw|zh-?hk|zh-?hant|cht)\b", "i")
-                zhCa: CreateObject("roRegex", "\b(cantonese|yue|zh-?ca)\b", "i")
-                nPt: CreateObject("roRegex", "\b(portuguese|português|portugues)\b", "i")
-                nEs: CreateObject("roRegex", "\b(spanish|español|espanol)\b", "i")
-                nEn: CreateObject("roRegex", "\b(english|inglés|ingles)\b", "i")
-                nFr: CreateObject("roRegex", "\b(french|français|francés|frances)\b", "i")
-                nDe: CreateObject("roRegex", "\b(german|deutsch|alemán|aleman)\b", "i")
-                nIt: CreateObject("roRegex", "\b(italian|italiano)\b", "i")
-                nJa: CreateObject("roRegex", "\b(japanese|japonés|japones)\b", "i")
-                nKo: CreateObject("roRegex", "\b(korean|coreano)\b", "i")
+                ptBr: Re_Of("\b(pt-?br|pob|bra[zs]il(ian)?|dublado)\b", "i")
+                ptPt: Re_Of("\b(pt-?pt|portugal|iberian|european\s*portuguese)\b", "i")
+                es419: Re_Of("\b(es-?419|es-?la|latam|latin[oa]?|mexico|argentin)\b", "i")
+                esEs: Re_Of("\b(es-?es|castellano|spain|españa)\b", "i")
+                zhCn: Re_Of("\b(simplified|zh-?cn|zh-?hans|chs)\b", "i")
+                zhTw: Re_Of("\b(traditional|zh-?tw|zh-?hk|zh-?hant|cht)\b", "i")
+                zhCa: Re_Of("\b(cantonese|yue|zh-?ca)\b", "i")
+                nPt: Re_Of("\b(portuguese|português|portugues)\b", "i")
+                nEs: Re_Of("\b(spanish|español|espanol)\b", "i")
+                nEn: Re_Of("\b(english|inglés|ingles)\b", "i")
+                nFr: Re_Of("\b(french|français|francés|frances)\b", "i")
+                nDe: Re_Of("\b(german|deutsch|alemán|aleman)\b", "i")
+                nIt: Re_Of("\b(italian|italiano)\b", "i")
+                nJa: Re_Of("\b(japanese|japonés|japones)\b", "i")
+                nKo: Re_Of("\b(korean|coreano)\b", "i")
             }
         end if
         re = m.langVarRe
@@ -754,13 +782,13 @@ end function
 
 function Sub_DetectSdh(text as string) as boolean
     if text = "" then return false
-    if m.subSdhRe = invalid then m.subSdhRe = CreateObject("roRegex", "(\b(sdh|sordos|closed\s*captions?)\b|[\[\(]\s*(cc|hi|sdh)\s*[\)\]]|hearing\s*imp)", "i")
+    if m.subSdhRe = invalid then m.subSdhRe = Re_Of("(\b(sdh|sordos|closed\s*captions?)\b|[\[\(]\s*(cc|hi|sdh)\s*[\)\]]|hearing\s*imp)", "i")
     return m.subSdhRe.IsMatch(text)
 end function
 
 function Sub_DetectForced(text as string) as boolean
     if text = "" then return false
-    if m.subForcedRe = invalid then m.subForcedRe = CreateObject("roRegex", "(\b(forced|forzado|forzados)\b|[\[\(]\s*forced\s*[\)\]])", "i")
+    if m.subForcedRe = invalid then m.subForcedRe = Re_Of("(\b(forced|forzado|forzados)\b|[\[\(]\s*forced\s*[\)\]])", "i")
     return m.subForcedRe.IsMatch(text)
 end function
 
@@ -903,8 +931,30 @@ function Str_Plain(text as string) as boolean
     return ba.Count() = Len(text)
 end function
 
+function Str_LatinOnly(text as string) as boolean
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(text)
+    if ba.Count() = Len(text) then return true
+    i = 0
+    last = ba.Count() - 1
+    while i <= last
+        b = ba[i]
+        if b < 214
+            i = i + 1
+        else
+            if b <> 226 or i + 2 > last then return false
+            if ba[i + 1] <> 128 then return false
+            c = ba[i + 2]
+            if c <> 147 and c <> 148 and c <> 152 and c <> 153 and c <> 156 and c <> 157 and c <> 162 and c <> 166 then return false
+            i = i + 3
+        end if
+    end while
+    return true
+end function
+
 function Str_HasForeign(text as string) as boolean
     if Str_Plain(text) then return false
+    if Str_LatinOnly(text) then return false
     n = Len(text)
     for i = 1 to n
         cp = Asc(Mid(text, i, 1))
@@ -918,7 +968,7 @@ function Str_HasForeign(text as string) as boolean
 end function
 
 function Str_Glyphs(text as string) as string
-    if Str_Plain(text) then return text
+    if Str_LatinOnly(text) then return text
     keep = { "8211": true, "8212": true, "8216": true, "8217": true, "8220": true, "8221": true, "8226": true, "8230": true }
     out = ""
     dirty = false
@@ -961,9 +1011,9 @@ function Str_Glyphs(text as string) as string
         i = i + 1
     end while
     if not dirty then return text
-    re = CreateObject("roRegex", "[ \t]{2,}", "")
+    re = Re_Of("[ \t]{2,}", "")
     out = re.ReplaceAll(out, " ")
-    edge = CreateObject("roRegex", "^[\s:|/,\-]+|[\s:|/,\-(]+$", "")
+    edge = Re_Of("^[\s:|/,\-]+|[\s:|/,\-(]+$", "")
     return edge.ReplaceAll(out, "")
 end function
 
@@ -1071,7 +1121,7 @@ end function
 sub Perf_SetMode(mode as string)
     sec = CreateObject("roRegistrySection", "nuviotv_perf")
     sec.Write("mode", mode)
-    if mode <> "auto" then sec.Delete("auto")
+    if mode <> "auto" and sec.Exists("auto") then sec.Delete("auto")
     sec.Flush()
     m.perfLight = invalid
 end sub

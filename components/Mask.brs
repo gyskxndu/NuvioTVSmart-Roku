@@ -6,7 +6,7 @@ end function
 
 function Mask_On() as boolean
     mode = Mask_Mode()
-    if mode = "off" then return false
+    if mode = "off" or mode = "autolight" then return false
     if mode = "full" or mode = "hd" then return true
     return LCase(CreateObject("roDeviceInfo").GetGraphicsPlatform()) <> "directfb"
 end function

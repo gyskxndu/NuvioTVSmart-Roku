@@ -1,14 +1,25 @@
 function L(text as string) as string
     if m.i18n = invalid
-        m.i18n = {}
-        if m.global <> invalid
-            table = m.global.i18n
-            if type(table) = "roAssociativeArray" then m.i18n = table
-        end if
+        m.i18n = I18n_Load()
     end if
     value = m.i18n[text]
     if value = invalid then return text
     return value
+end function
+
+function I18n_Load() as object
+    if m.global = invalid then return {}
+    if m.top <> invalid and m.top.isSubtype("Task")
+        lang = m.global.uiLang
+        if type(lang) = "String" or type(lang) = "roString"
+            if lang = "es" then return {}
+            own = ParseJson(ReadAsciiFile("pkg:/locale/" + lang + ".json"))
+            if type(own) = "roAssociativeArray" then return own
+        end if
+    end if
+    table = m.global.i18n
+    if type(table) = "roAssociativeArray" then return table
+    return {}
 end function
 
 sub L_Texts(ids as object)

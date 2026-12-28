@@ -21,5 +21,6 @@
     <script type="text/brightscript" uri="pkg:/components/Track.brs" />
     <script type="text/brightscript" uri="pkg:/components/Ratings.brs" />
     <script type="text/brightscript" uri="pkg:/components/RatingsSync.brs" />
+    <script type="text/brightscript" uri="pkg:/components/tasks/Guard.brs" />
     <script type="text/brightscript" uri="pkg:/components/tasks/AccountTask.brs" />
 </component>
