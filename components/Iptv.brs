@@ -1,5 +1,5 @@
 function Iptv_FavKey() as string
-    return "iptvFavs_" + St_ActiveProfile().id
+    return "iptvFavs_" + St_ActivePid()
 end function
 
 function Iptv_Favs() as object

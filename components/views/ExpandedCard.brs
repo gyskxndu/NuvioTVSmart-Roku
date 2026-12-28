@@ -37,6 +37,7 @@ sub onData()
     m.top.h = d.h
     m.art.uri = Img_Sized(Str_Of(d.background), "w1280")
     m.title.text = Str_Of(d.title)
+    m.titleH = invalid
     m.logoReady = false
     m.logo.visible = false
     m.title.visible = false
@@ -52,7 +53,6 @@ sub onData()
 end sub
 
 sub onTween()
-    m.global.setField("uiAct", "ExpandedCard.onTween")
     m.top.w = m.fromW + (m.toW - m.fromW) * m.tween.opacity
     setShift(m.top.w - m.fromW)
 end sub
@@ -62,7 +62,6 @@ sub setShift(v as float)
 end sub
 
 sub layout()
-    m.global.setField("uiAct", "ExpandedCard.layout")
     w = m.top.w
     h = m.top.h
     if w <= 0 or h <= 0 then return
@@ -86,15 +85,17 @@ sub layout()
     m.shade.height = shadeH
     m.shade.translation = [0, h - shadeH]
     pad = 16
-    m.title.width = w - pad * 2
-    m.title.height = 0
-    m.title.maxLines = 2
-    m.title.wrap = true
-    tH = m.title.boundingRect().height
-    if tH <= 0 then tH = 32
-    m.title.translation = [pad, h - pad - tH]
-    placeLogo()
-    grown = w > m.fromW + 40
+    if m.titleH = invalid
+        m.title.width = m.toW - pad * 2
+        m.title.height = 0
+        m.title.maxLines = 2
+        m.title.wrap = true
+        m.titleH = m.title.boundingRect().height
+        if m.titleH <= 0 then m.titleH = 32
+        m.title.translation = [pad, h - pad - m.titleH]
+        placeLogo()
+    end if
+    grown = w >= m.toW - 40
     m.title.visible = grown and not m.logoReady
     m.logo.visible = grown and m.logoReady
 end sub
@@ -121,6 +122,7 @@ end sub
 sub onLogo()
     m.global.setField("uiAct", "ExpandedCard.onLogo")
     m.logoReady = m.logo.loadStatus = "ready" and m.logo.uri <> ""
+    m.titleH = invalid
     layout()
 end sub
 

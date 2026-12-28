@@ -101,7 +101,7 @@ function Hlsp_Rewrite(text as string, base as string) as string
     nl = chr(10)
     out = []
     variant = false
-    uriRe = CreateObject("roRegex", "URI=" + chr(34) + "([^" + chr(34) + "]+)" + chr(34), "i")
+    uriRe = Re_Of("URI=" + chr(34) + "([^" + chr(34) + "]+)" + chr(34), "i")
     for each raw in text.Replace(chr(13), "").Split(nl)
         line = raw.Trim()
         if line = ""

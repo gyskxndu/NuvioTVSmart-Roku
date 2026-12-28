@@ -1,5 +1,16 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    p = m.top.params
+    tag = ""
+    url = ""
+    if type(p) = "roAssociativeArray"
+        tag = Str_Of(p.tag)
+        url = Str_Of(p.url)
+    end if
+    m.top.result = { mode: m.top.mode, tag: tag, url: url, cues: [], error: text }
 end sub
 
 sub execute()
@@ -25,6 +36,7 @@ end sub
 function Skip_Num(v as dynamic) as float
     if v = invalid then return -1
     if IsStr(v) then return v.ToFloat()
+    if GetInterface(v, "ifInt") = invalid and GetInterface(v, "ifLongInt") = invalid and GetInterface(v, "ifFloat") = invalid and GetInterface(v, "ifDouble") = invalid then return -1
     return 0.0 + v
 end function
 
@@ -272,9 +284,9 @@ function Subs_Parse(raw as string) as object
             return { cues: [], error: "invalid_subtitle" }
         end if
     end if
-    timing = CreateObject("roRegex", "^\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)", "")
-    assRe = CreateObject("roRegex", "\{\\[^}]*\}", "")
-    tagRe = CreateObject("roRegex", "<[^>]*>", "")
+    timing = Re_Of("^\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d{1,3})?)", "")
+    assRe = Re_Of("\{\\[^}]*\}", "")
+    tagRe = Re_Of("<[^>]*>", "")
     lines = text.Split(chr(10))
     rawCues = []
     i = 0

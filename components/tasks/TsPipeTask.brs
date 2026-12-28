@@ -1,5 +1,14 @@
 sub init()
-    m.top.functionName = "Pipe_Run"
+    m.top.functionName = "Pipe_Guard"
+end sub
+
+sub Pipe_Guard()
+    try
+        Pipe_Run()
+    catch e
+        if m.listener <> invalid then m.listener.Close()
+        Pipe_Fail("crash " + Str_Of(e.message))
+    end try
 end sub
 
 sub Pipe_Run()

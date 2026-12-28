@@ -26,19 +26,22 @@ sub init()
     m.under.height = 32
     m.under.visible = false
     paintRing()
-    m.global.observeField("accent", "paintRing")
-    if m.global.hasField("expandShift") then m.global.observeField("expandShift", "applyShift")
+    m.global.observeFieldScoped("accent", "paintRing")
+    m.canShift = m.global.hasField("expandShift")
+    m.canGif = m.global.hasField("gifCard")
+    m.canFocusCard = m.global.hasField("focusCard")
+    if m.canShift then m.global.observeFieldScoped("expandShift", "applyShift")
     m.badge.font.size = 19
     m.kicker.font.size = 22
     m.cardTitle.font.size = 27
     m.cardSub.font.size = 22
     m.landscape = false
+    m.gifOn = false
     m.reported = false
     m.art.observeField("loadStatus", "onArtStatus")
 end sub
 
 sub onArtStatus()
-    m.global.setField("uiAct", "PosterItem.onArtStatus")
     m.frame.visible = m.art.loadStatus <> "ready"
     if m.art.loadStatus <> "failed" then return
     item = m.top.itemContent
@@ -66,22 +69,32 @@ function fieldOf(item as object, name as string) as string
 end function
 
 sub applyShift()
-    m.global.setField("uiAct", "PosterItem.applyShift")
     shift = m.global.expandShift
-    if shift <= 0 and m.shifted <> true then return
-    dx = 0
-    if shift > 0
+    if shift <= 0
+        m.moves = invalid
+        if m.shifted <> true then return
+        m.body.translation = [0, 0]
+        m.shifted = false
+        return
+    end if
+    if m.moves = invalid
+        m.moves = false
         item = m.top.itemContent
         row = m.global.expandRow
         if item <> invalid and row <> invalid
             parent = item.getParent()
             if parent <> invalid and parent.isSameNode(row)
-                if itemIndex(item, parent) > m.global.expandIndex then dx = shift
+                if itemIndex(item, parent) > m.global.expandIndex then m.moves = true
             end if
         end if
     end if
-    m.body.translation = [dx, 0]
-    m.shifted = dx <> 0
+    if m.moves
+        m.body.translation = [shift, 0]
+        m.shifted = true
+    else if m.shifted = true
+        m.body.translation = [0, 0]
+        m.shifted = false
+    end if
 end sub
 
 function itemIndex(item as object, parent as object) as integer
@@ -103,7 +116,8 @@ sub onContent()
     m.global.setField("uiAct", "PosterItem.onContent")
     item = m.top.itemContent
     if item = invalid then return
-    if m.global.hasField("expandShift") then applyShift()
+    m.moves = invalid
+    if m.canShift then applyShift()
     if item.hasField("watched") and (m.watchItem = invalid or not item.isSameNode(m.watchItem))
         if m.watchItem <> invalid then m.watchItem.unobserveFieldScoped("watched")
         m.watchItem = item
@@ -117,7 +131,8 @@ sub onContent()
     isFolder = fieldOf(item, "itemType") = "folder"
     m.body.visible = not item.hasField("heroCard")
     Under_Paint()
-    Gif_Update(m.ring.visible)
+    m.gifOn = m.ring.visible
+    Gif_Update(m.gifOn)
     if fieldOf(item, "itemType") = "seeall"
         m.art.uri = ""
         m.frame.visible = true
@@ -236,7 +251,6 @@ sub layoutCard(item as object)
 end sub
 
 sub onSize()
-    m.global.setField("uiAct", "PosterItem.onSize")
     w = m.top.width
     h = m.top.height
     if w <= 0 or h <= 0 then return
@@ -283,7 +297,6 @@ sub onSize()
 end sub
 
 sub paintRing()
-    m.global.setField("uiAct", "PosterItem.paintRing")
     if m.global.hasField("accent")
         m.ring.blendColor = m.global.accent
         m.watchedDot.blendColor = m.global.accent
@@ -295,7 +308,7 @@ sub Gif_Update(focused as boolean)
     url = ""
     if focused and item <> invalid and not item.hasField("heroCard") then url = fieldOf(item, "gif")
     if url <> "" and LCase(Left(url, 4)) <> "http" then url = ""
-    if not m.global.hasField("gifCard") then return
+    if not m.canGif then return
     if url <> ""
         if m.gifSent = url then return
         m.gifSent = url
@@ -312,7 +325,6 @@ sub Gif_Update(focused as boolean)
 end sub
 
 sub onWatched()
-    m.global.setField("uiAct", "PosterItem.onWatched")
     item = m.top.itemContent
     show = false
     if item <> invalid and item.hasField("watched") then show = item.watched = true
@@ -321,7 +333,6 @@ sub onWatched()
 end sub
 
 sub onItemFocus()
-    m.global.setField("uiAct", "PosterItem.onItemFocus")
     if m.top.focusPercent > 0.001 then m.gotPercent = true
     item = m.top.itemHasFocus
     if m.gotPercent = true then item = m.top.focusPercent > 0.5
@@ -329,10 +340,14 @@ sub onItemFocus()
     if not m.seenRow and (m.top.rowHasFocus or m.top.rowListHasFocus) then m.seenRow = true
     if not m.seenRow then m.ring.visible = item and Host_Focused()
     focused = m.ring.visible
-    Gif_Update(focused and (m.gotPercent <> true or m.top.focusPercent > 0.95))
+    gifOn = focused and (m.gotPercent <> true or m.top.focusPercent > 0.95)
+    if gifOn <> m.gifOn
+        m.gifOn = gifOn
+        Gif_Update(gifOn)
+    end if
     if focused = m.reported then return
     m.reported = focused
-    if focused and not m.landscape and m.global.hasField("focusCard") then m.global.focusCard = m.top
+    if focused and not m.landscape and m.canFocusCard then m.global.focusCard = m.top
 end sub
 
 function Host_Focused() as boolean

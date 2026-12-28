@@ -15,5 +15,6 @@
     <script type="text/brightscript" uri="pkg:/components/Debrid.brs" />
     <script type="text/brightscript" uri="pkg:/components/Cloud.brs" />
     <script type="text/brightscript" uri="pkg:/components/Hlsp.brs" />
+    <script type="text/brightscript" uri="pkg:/components/tasks/Guard.brs" />
     <script type="text/brightscript" uri="pkg:/components/tasks/ProbeTask.brs" />
 </component>

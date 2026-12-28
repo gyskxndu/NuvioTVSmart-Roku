@@ -1,8 +1,18 @@
-function Home_Build(rows as object, prefs as object, withCollections as boolean) as object
+function Home_Build(rows as object, prefs as object, withCollections as boolean, cap = 0 as integer) as object
     root = CreateObject("roSGNode", "ContentNode")
     for each cw in Content_ContinueRows()
         root.appendChild(cw)
     end for
+    Home_AddRows(root, rows, prefs, cap)
+    if withCollections
+        Collections_Rows(root, prefs)
+    else
+        Rows_Sort(root, prefs.order)
+    end if
+    return root
+end function
+
+sub Home_AddRows(root as object, rows as object, prefs as object, cap as integer)
     hidden = prefs.hidden
     if type(hidden) <> "roAssociativeArray" then hidden = {}
     today = ""
@@ -13,22 +23,24 @@ function Home_Build(rows as object, prefs as object, withCollections as boolean)
             row.title = Str_Glyphs(Str_Of(r.name)).Trim() + "  ·  " + TypePlural(Str_Of(r.kind))
             if type(prefs.titles) = "roAssociativeArray" and IsStr(prefs.titles[r.key]) then row.title = Str_Glyphs(prefs.titles[r.key]).Trim()
             row.addFields({ key: Str_Of(r.key), shape: Str_Of(r.shape) })
+            rest = []
             for each item in r.items
-                if today = "" or not Item_Unreleased(item, today) then Content_Item(row, item)
+                if today = "" or not Item_Unreleased(item, today)
+                    if cap > 0 and row.getChildCount() >= cap then rest.Push(item) else Content_Item(row, item)
+                end if
             end for
-            if row.getChildCount() = 0 then root.removeChild(row)
+            if row.getChildCount() = 0
+                root.removeChild(row)
+            else if rest.Count() > 0
+                if m.homeFill = invalid then m.homeFill = []
+                m.homeFill.Push({ row: row, items: rest, at: 0 })
+            end if
         end if
     end for
-    if withCollections
-        Collections_Rows(root, prefs)
-    else
-        Rows_Sort(root, prefs.order)
-    end if
-    return root
-end function
+end sub
 
 sub Collections_Rows(root as object, prefs as object)
-    cols = St_ReadFile("collections_" + St_ActiveProfile().id)
+    cols = St_ReadFile("collections_" + St_ActivePid())
     if type(cols) <> "roArray" or cols.Count() = 0 then return
     hidden = prefs.hidden
     if type(hidden) <> "roAssociativeArray" then hidden = {}

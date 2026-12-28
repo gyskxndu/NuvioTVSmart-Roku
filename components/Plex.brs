@@ -23,7 +23,7 @@ function Plex_Pin() as object
     r = Http_Request("POST", "https://plex.tv/api/v2/pins?strong=false", Plex_Headers(""), invalid, 15000)
     if type(r.json) <> "roAssociativeArray" then return { ok: false, error: L("No se pudo conectar con el servidor.") + " (HTTP " + r.code.ToStr() + ")" }
     pinId = ""
-    found = CreateObject("roRegex", Chr(34) + "id" + Chr(34) + "\s*:\s*([0-9]+)", "").Match(Str_Of(r.body))
+    found = Re_Of(Chr(34) + "id" + Chr(34) + "\s*:\s*([0-9]+)", "").Match(Str_Of(r.body))
     if found.Count() > 1 then pinId = found[1]
     if pinId = "" then pinId = Str_Any(r.json.id)
     if pinId = "" then return { ok: false, error: L("No se pudo conectar con el servidor.") + " (HTTP " + r.code.ToStr() + ")" }

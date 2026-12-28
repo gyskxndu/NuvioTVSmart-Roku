@@ -1,5 +1,9 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    m.top.done = true
 end sub
 
 sub execute()
@@ -72,6 +76,7 @@ sub execute()
 end sub
 
 function Search_Row(parsed as object, job as object) as dynamic
+    if type(parsed) <> "roAssociativeArray" then return invalid
     if type(parsed.metas) <> "roArray" or parsed.metas.Count() = 0 then return invalid
     items = []
     for each meta in parsed.metas

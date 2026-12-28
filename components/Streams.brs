@@ -23,7 +23,7 @@ function Stream_Build(s as object, url as string, addon as object, badgeRules as
         videoSize = Stream_Bytes(hints.videoSize)
         videoHash = Str_Of(hints.videoHash)
     end if
-    text = [addon.name, name, desc, filename].Join(chr(10))
+    text = [Str_Of(addon.name), name, desc, filename].Join(chr(10))
     chips = Stream_Chips(text)
     size = Stream_Size(text, hints)
     if sizeBadges and size <> "" then chips.Push(size)
@@ -70,7 +70,7 @@ end function
 function Str_Lines(v as dynamic) as string
     text = Str_Glyphs(Str_Of(v))
     if text = "" then return ""
-    re = CreateObject("roRegex", "\r\n?", "")
+    re = Re_Of("\r\n?", "")
     text = re.ReplaceAll(text, chr(10))
     out = []
     for each line in text.Split(chr(10))
@@ -90,29 +90,29 @@ function Stream_Chips(text as string) as object
         ["(480p|576p|\bsd\b)", "SD"]
     ]
     for each c in checks
-        if CreateObject("roRegex", c[0], "i").IsMatch(text)
+        if Re_Of(c[0], "i").IsMatch(text)
             chips.Push(c[1])
             exit for
         end if
     end for
-    if CreateObject("roRegex", "\bremux\b", "i").IsMatch(text) then chips.Push("REMUX")
-    if CreateObject("roRegex", "(\bdv\b|\bdovi\b|dolby[ ._-]?vision)", "i").IsMatch(text)
+    if Re_Of("\bremux\b", "i").IsMatch(text) then chips.Push("REMUX")
+    if Re_Of("(\bdv\b|\bdovi\b|dolby[ ._-]?vision)", "i").IsMatch(text)
         chips.Push("DV")
-    else if CreateObject("roRegex", "(hdr10\+|hdr10plus)", "i").IsMatch(text)
+    else if Re_Of("(hdr10\+|hdr10plus)", "i").IsMatch(text)
         chips.Push("HDR10+")
-    else if CreateObject("roRegex", "\b(hdr|hdr10|hlg)\b", "i").IsMatch(text)
+    else if Re_Of("\b(hdr|hdr10|hlg)\b", "i").IsMatch(text)
         chips.Push("HDR")
     end if
     codecs = [["(\bhevc\b|x265|h\.?265)", "HEVC"], ["\bav1\b", "AV1"], ["(\bavc\b|x264|h\.?264)", "H.264"]]
     for each c in codecs
-        if CreateObject("roRegex", c[0], "i").IsMatch(text)
+        if Re_Of(c[0], "i").IsMatch(text)
             chips.Push(c[1])
             exit for
         end if
     end for
     audios = [["atmos", "Atmos"], ["truehd", "TrueHD"], ["(dts[ ._-]?x|dts:x)", "DTS:X"], ["dts[ ._-]?hd", "DTS-HD"], ["\bdts\b", "DTS"], ["(\bddp|dd\+|e-?ac-?3|\beac3)", "DD+"], ["(\bdd\b|\bac-?3\b|dolby digital)", "DD"], ["\baac\b", "AAC"]]
     for each c in audios
-        if CreateObject("roRegex", c[0], "i").IsMatch(text)
+        if Re_Of(c[0], "i").IsMatch(text)
             chips.Push(c[1])
             exit for
         end if
@@ -147,14 +147,14 @@ end function
 
 function Stream_Size(text as string, hints as dynamic) as string
     if type(hints) = "roAssociativeArray" and hints.videoSize <> invalid
-        bytes = 0.0 + hints.videoSize
+        bytes = 0.0 + Val(Stream_Bytes(hints.videoSize))
         if bytes > 0
             gb = bytes / 1073741824.0
             if gb >= 1 then return Fmt_Decimal(gb) + " GB"
             return Int(bytes / 1048576.0).ToStr() + " MB"
         end if
     end if
-    re = CreateObject("roRegex", "(\d+(?:[.,]\d+)?)\s?(GB|GiB|MB|MiB|TB)\b", "i")
+    re = Re_Of("(\d+(?:[.,]\d+)?)\s?(GB|GiB|MB|MiB|TB)\b", "i")
     found = re.Match(text)
     if found.Count() < 3 then return ""
     unit = UCase(found[2])
@@ -228,7 +228,7 @@ end function
 function Badge_Color(v as dynamic) as string
     hex = Str_Of(v).Trim()
     if Left(hex, 1) = "#" then hex = Mid(hex, 2)
-    if not CreateObject("roRegex", "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "").IsMatch(hex) then return ""
+    if not Re_Of("^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "").IsMatch(hex) then return ""
     if Len(hex) = 8 then hex = Mid(hex, 3) + Left(hex, 2)
     if Len(hex) = 6 then hex = hex + "FF"
     return "0x" + UCase(hex)
@@ -239,7 +239,7 @@ function Badge_Compile(rules as object) as object
     for each r in rules
         pattern = Str_Of(r.p)
         flags = ""
-        re = CreateObject("roRegex", "^\(\?([imsx]+)\)", "i")
+        re = Re_Of("^\(\?([imsx]+)\)", "i")
         found = re.Match(pattern)
         while found.Count() > 1
             f = LCase(found[1])
@@ -249,7 +249,7 @@ function Badge_Compile(rules as object) as object
             pattern = Mid(pattern, Len(found[0]) + 1)
             found = re.Match(pattern)
         end while
-        compiled = CreateObject("roRegex", pattern, flags)
+        compiled = Re_Of(pattern, flags)
         if compiled <> invalid then out.Push({ re: compiled, i: r.i, n: r.n, c: r.c, t: r.t })
     end for
     return out
@@ -305,7 +305,7 @@ function Autoplay_Presets() as object
 end function
 
 function Autoplay_Exclusion(pattern as string) as dynamic
-    finder = CreateObject("roRegex", "\(\?![^)]*?\(([^)]+)\)", "")
+    finder = Re_Of("\(\?![^)]*?\(([^)]+)\)", "")
     terms = []
     rest = pattern
     found = finder.Match(rest)
@@ -320,7 +320,7 @@ function Autoplay_Exclusion(pattern as string) as dynamic
         guard = guard + 1
     end while
     if terms.Count() = 0 then return invalid
-    return CreateObject("roRegex", "\b(" + terms.Join("|") + ")\b", "i")
+    return Re_Of("\b(" + terms.Join("|") + ")\b", "i")
 end function
 
 function Stream_SearchText(s as object) as string
@@ -330,10 +330,10 @@ end function
 function Stream_Unplayable(s as object) as boolean
     if m.devCaps = invalid
         m.devCaps = { k4: Device_Can4K(), hevc: Device_CanHevc(), dv: Device_CanDV() }
-        m.devCaps.dvRe = CreateObject("roRegex", "\b(dv|dovi|dolby\s*vision)\b", "i")
-        m.devCaps.hdrRe = CreateObject("roRegex", "\bhdr(10)?\+?\b", "i")
-        m.devCaps.uhd = CreateObject("roRegex", "2160p|\b4k\b|\buhd\b", "i")
-        m.devCaps.hevcRe = CreateObject("roRegex", "\b(x265|hevc|h\.?265|10bit|10-bit|hdr|hdr10|dv|dolby\s*vision)\b", "i")
+        m.devCaps.dvRe = Re_Of("\b(dv|dovi|dolby\s*vision)\b", "i")
+        m.devCaps.hdrRe = Re_Of("\bhdr(10)?\+?\b", "i")
+        m.devCaps.uhd = Re_Of("2160p|\b4k\b|\buhd\b", "i")
+        m.devCaps.hevcRe = Re_Of("\b(x265|hevc|h\.?265|10bit|10-bit|hdr|hdr10|dv|dolby\s*vision)\b", "i")
     end if
     text = Stream_SearchText(s)
     if not m.devCaps.k4 and m.devCaps.uhd.IsMatch(text) then return true
@@ -353,12 +353,12 @@ end function
 function Audio_RankWith(s as object, safe as boolean, stereoOnly as boolean, caps as dynamic) as integer
     if m.audioRe = invalid
         m.audioRe = {
-            dts: CreateObject("roRegex", "\b(dts|dts-?hd|dts-?ma|dts-?x|dtshd)\b", "i")
-            truehd: CreateObject("roRegex", "\b(true-?hd|atmos\s*true-?hd)\b", "i")
-            eac3: CreateObject("roRegex", "(\bddp|\bdd\+|\be-?ac-?3\b|\bdolby\s*digital\s*plus\b)", "i")
-            ac3: CreateObject("roRegex", "(\bac-?3\b|\bdd\b|\bdd\s?[257]\.?[01]\b|\bdolby\s*digital\b)", "i")
-            multi: CreateObject("roRegex", "((^|[^0-9])[5-7][\.\s]1([^0-9]|$)|\b(6|8)ch\b|\bsurround\b|\batmos\b)", "i")
-            stereo: CreateObject("roRegex", "((^|[^0-9])2[\.\s]0([^0-9]|$)|\bstereo\b|\b2ch\b)", "i")
+            dts: Re_Of("\b(dts|dts-?hd|dts-?ma|dts-?x|dtshd)\b", "i")
+            truehd: Re_Of("\b(true-?hd|atmos\s*true-?hd)\b", "i")
+            eac3: Re_Of("(\bddp|\bdd\+|\be-?ac-?3\b|\bdolby\s*digital\s*plus\b)", "i")
+            ac3: Re_Of("(\bac-?3\b|\bdd\b|\bdd\s?[257]\.?[01]\b|\bdolby\s*digital\b)", "i")
+            multi: Re_Of("((^|[^0-9])[5-7][\.\s]1([^0-9]|$)|\b(6|8)ch\b|\bsurround\b|\batmos\b)", "i")
+            stereo: Re_Of("((^|[^0-9])2[\.\s]0([^0-9]|$)|\bstereo\b|\b2ch\b)", "i")
         }
     end if
     re = m.audioRe
@@ -419,7 +419,7 @@ function Autoplay_Prefer(streams as object, candidates as object) as object
         end if
     end for
     if not Bool_Of(St_Pref("rokuSafe"), true) then return candidates
-    audio = CreateObject("roRegex", "\b(remux|truehd|true-hd|dts-hd|dts-ma|dtshd|dts-x|dtsx)\b", "i")
+    audio = Re_Of("\b(remux|truehd|true-hd|dts-hd|dts-ma|dtshd|dts-x|dtsx)\b", "i")
     good = []
     risky = []
     for each i in candidates
@@ -468,7 +468,7 @@ function Autoplay_Pick(streams as object, opts as object) as integer
     if mode = "first" then return candidates[0]
     pattern = Str_Of(opts.regex).Trim()
     if pattern = "" then return -1
-    re = CreateObject("roRegex", pattern, "i")
+    re = Re_Of(pattern, "i")
     if re = invalid then return -1
     exclusion = Autoplay_Exclusion(pattern)
     for each i in candidates

@@ -1,5 +1,9 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    m.top.result = { url: "" }
 end sub
 
 sub execute()
@@ -167,9 +171,9 @@ function Yt_Config(refresh as boolean) as object
     agent = "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
     r = Http_Request("GET", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=en", { "User-Agent": agent, "Accept-Language": "en-US,en;q=0.9" }, invalid, 12000)
     if r.code = 200 and r.body <> ""
-        key = CreateObject("roRegex", Chr(34) + "INNERTUBE_API_KEY" + Chr(34) + ":" + Chr(34) + "([^" + Chr(34) + "]+)" + Chr(34), "").Match(r.body)
+        key = Re_Of(Chr(34) + "INNERTUBE_API_KEY" + Chr(34) + ":" + Chr(34) + "([^" + Chr(34) + "]+)" + Chr(34), "").Match(r.body)
         if key.Count() > 1 then cfg.key = key[1]
-        visitor = CreateObject("roRegex", Chr(34) + "VISITOR_DATA" + Chr(34) + ":" + Chr(34) + "([^" + Chr(34) + "]+)" + Chr(34), "").Match(r.body)
+        visitor = Re_Of(Chr(34) + "VISITOR_DATA" + Chr(34) + ":" + Chr(34) + "([^" + Chr(34) + "]+)" + Chr(34), "").Match(r.body)
         if visitor.Count() > 1 then cfg.visitor = visitor[1]
     else
         cfg.at = now - 21000
@@ -231,8 +235,8 @@ end function
 
 function Trailer_YtId(raw as string) as string
     text = raw.Trim()
-    if CreateObject("roRegex", "^[A-Za-z0-9_-]{11}$", "").IsMatch(text) then return text
-    re = CreateObject("roRegex", "(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:.*v=|v/|embed/|shorts/|live/))([A-Za-z0-9_-]{11})", "i")
+    if Re_Of("^[A-Za-z0-9_-]{11}$", "").IsMatch(text) then return text
+    re = Re_Of("(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:.*v=|v/|embed/|shorts/|live/))([A-Za-z0-9_-]{11})", "i")
     found = re.Match(text)
     if found.Count() > 1 then return found[1]
     return ""

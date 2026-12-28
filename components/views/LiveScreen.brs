@@ -158,7 +158,7 @@ end sub
 sub Live_FavLoad()
     m.favs = {}
     m.favOrder = []
-    v = St_Get("iptvFavs_" + St_ActiveProfile().id, invalid)
+    v = St_Get("iptvFavs_" + St_ActivePid(), invalid)
     if type(v) = "roArray"
         for each k in v
             if not m.favs.DoesExist(k)
@@ -182,11 +182,11 @@ sub Live_FavToggle(key as string)
         m.favs[key] = true
         m.favOrder.Push(key)
     end if
-    St_Set("iptvFavs_" + St_ActiveProfile().id, m.favOrder)
+    St_Set("iptvFavs_" + St_ActivePid(), m.favOrder)
 end sub
 
 function Live_ProfileChanged() as boolean
-    pid = Str_Of(St_ActiveProfile().id)
+    pid = Str_Of(St_ActivePid())
     if m.loadedPid = invalid then m.loadedPid = pid
     if m.loadedPid = pid then return false
     m.loadedPid = pid
@@ -206,7 +206,7 @@ function Live_ProfileChanged() as boolean
 end function
 
 function Live_Recent() as object
-    v = St_Get("iptvRecent_" + St_ActiveProfile().id, invalid)
+    v = St_Get("iptvRecent_" + St_ActivePid(), invalid)
     if type(v) = "roArray" then return v
     return []
 end function
@@ -217,7 +217,7 @@ sub Live_AddRecent(key as string)
     for each k in Live_Recent()
         if k <> key and out.Count() < 20 then out.Push(k)
     end for
-    St_Set("iptvRecent_" + St_ActiveProfile().id, out)
+    St_Set("iptvRecent_" + St_ActivePid(), out)
     m.top.event = { action: "channels" }
 end sub
 
@@ -276,7 +276,7 @@ end sub
 sub Live_Load(force as boolean)
     Dbg_Log("live load" + Dbg_Mem())
     m.loading = true
-    m.loadedPid = Str_Of(St_ActiveProfile().id)
+    m.loadedPid = Str_Of(St_ActivePid())
     m.status.text = L("Cargando canales...")
     m.status.visible = true
     gen = 0

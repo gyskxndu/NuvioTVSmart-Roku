@@ -10,14 +10,10 @@ function St_Big(key as string) as boolean
 end function
 
 function St_Get(key as string, fallback as dynamic) as dynamic
-    sec = St_Section()
-    if not St_Big(key)
-        copy = St_ReadFile("reg_" + key)
-        if copy <> invalid then return copy
-    end if
+    copy = St_ReadFile("reg_" + key)
+    if copy <> invalid then return copy
     if St_Big(key)
-        data = St_ReadFile("reg_" + key)
-        if data <> invalid then return data
+        sec = St_Section()
         if not sec.Exists(key) then return fallback
         legacy = ParseJson(sec.Read(key))
         if legacy = invalid then return fallback
@@ -32,6 +28,7 @@ function St_Get(key as string, fallback as dynamic) as dynamic
         return hit.val
     end if
     data = invalid
+    sec = St_Section()
     if sec.Exists(key)
         raw = sec.Read(key)
         if raw <> "" then data = ParseJson(raw)
@@ -52,7 +49,11 @@ sub St_Set(key as string, value as dynamic)
         return
     end if
     St_WriteFile("reg_" + key, value)
-    sec.Write(key, FormatJson(value))
+    text = FormatJson(value)
+    if sec.Exists(key)
+        if sec.Read(key) = text then return
+    end if
+    sec.Write(key, text)
     sec.Flush()
 end sub
 
@@ -107,8 +108,8 @@ end function
 function St_HexColor(text as string) as string
     t = UCase(text.Trim())
     if Left(t, 1) = "#" then t = Mid(t, 2)
-    if Len(t) = 3 and CreateObject("roRegex", "^[0-9A-F]{3}$", "").IsMatch(t) then t = Left(t, 1) + Left(t, 1) + Mid(t, 2, 1) + Mid(t, 2, 1) + Right(t, 1) + Right(t, 1)
-    if CreateObject("roRegex", "^[0-9A-F]{6}$", "").IsMatch(t) then return t
+    if Len(t) = 3 and Re_Of("^[0-9A-F]{3}$", "").IsMatch(t) then t = Left(t, 1) + Left(t, 1) + Mid(t, 2, 1) + Mid(t, 2, 1) + Right(t, 1) + Right(t, 1)
+    if Re_Of("^[0-9A-F]{6}$", "").IsMatch(t) then return t
     return ""
 end function
 
@@ -170,6 +171,14 @@ function St_ActiveProfile() as object
     idx = St_ProfileIndex(profiles, St_Settings().active)
     if idx < 0 then idx = 0
     return profiles[idx]
+end function
+
+function St_ActivePid() as string
+    hit = St_Memo("pid")
+    if hit <> invalid then return hit.val
+    pid = St_ActiveProfile().id
+    St_MemoSet("pid", pid)
+    return pid
 end function
 
 function St_SetActiveProfile(pid as string) as boolean
@@ -276,7 +285,7 @@ end sub
 
 function St_AddonsKey() as string
     if St_Settings().shared then return "addons"
-    return "addons_" + St_ActiveProfile().id
+    return "addons_" + St_ActivePid()
 end function
 
 function St_Addons() as object
@@ -316,7 +325,7 @@ end function
 
 function St_AddAddon(raw as dynamic) as boolean
     url = St_NormalizeUrl(raw)
-    valid = CreateObject("roRegex", "^https?://([^/\s:@]+\.[^/\s:@]+|localhost)(:\d+)?(/|\?|$)", "i")
+    valid = Re_Of("^https?://([^/\s:@]+\.[^/\s:@]+|localhost)(:\d+)?(/|\?|$)", "i")
     if not valid.IsMatch(url) then return false
     list = St_Addons()
     for each u in list
@@ -347,7 +356,7 @@ function St_MoveAddon(index as integer, delta as integer) as integer
 end function
 
 function St_PrefsKey() as string
-    return "prefs_" + St_ActiveProfile().id
+    return "prefs_" + St_ActivePid()
 end function
 
 function St_Prefs() as object
@@ -360,7 +369,7 @@ function St_Prefs() as object
     p = St_Get(St_PrefsKey(), invalid)
     if type(p) <> "roAssociativeArray" then p = {}
     p = St_CaseFix(p, St_PlayerDefaults(), true)
-    migrated = "subLangMigrated_" + St_ActiveProfile().id
+    migrated = "subLangMigrated_" + St_ActivePid()
     if St_Get(migrated, false) <> true
         if p.subLang = "spa"
             p.subLang = "system"
@@ -387,9 +396,10 @@ sub St_SavePrefs(p as object)
 end sub
 
 sub St_Touch(name as string)
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     t = St_Get("touched_" + pid, invalid)
     if type(t) <> "roAssociativeArray" then t = {}
+    if t[name] = true then return
     t[name] = true
     St_Set("touched_" + pid, t)
 end sub
@@ -401,11 +411,13 @@ function St_Touched(pid as string) as object
 end function
 
 sub St_MarkDirty(kind as string)
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     d = St_Get("syncdirty_" + pid, invalid)
     if type(d) <> "roAssociativeArray" then d = {}
-    d[kind] = true
-    St_Set("syncdirty_" + pid, d)
+    if d[kind] <> true
+        d[kind] = true
+        St_Set("syncdirty_" + pid, d)
+    end if
     if m.global <> invalid
         if m.global.hasField("syncDirty") then m.global.syncDirty = m.global.syncDirty + 1
     end if
@@ -426,7 +438,7 @@ sub St_ClearDirty(pid as string, kinds as object)
 end sub
 
 sub St_LibraryOp(op as string, entry as object)
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     ops = St_Get("libops_" + pid, invalid)
     if type(ops) <> "roArray" then ops = []
     out = []
@@ -552,7 +564,7 @@ function St_MoveCatalog(catalogs as object, key as string, delta as integer) as 
 end function
 
 function St_ProgressKey() as string
-    return "progress_" + St_ActiveProfile().id
+    return "progress_" + St_ActivePid()
 end function
 
 function St_Progress() as object
@@ -576,7 +588,7 @@ sub St_SaveProgress(entry as object)
     end for
     St_Set(St_ProgressKey(), out)
     if Bool_Of(entry.nextUp, false) then return
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     pending = St_ReadFile("progdel_" + pid)
     if type(pending) = "roArray" and pending.Count() > 0
         kept = []
@@ -608,7 +620,7 @@ sub St_RemoveProgress(metaId as string)
     end for
     if found then St_Set(St_ProgressKey(), out)
     if Left(metaId, 4) = "iptv" then return
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     pending = St_ReadFile("progdel_" + pid)
     if type(pending) <> "roArray" then pending = []
     pending.Push(metaId)
@@ -640,18 +652,19 @@ function St_WatchedKey(id as string, season as dynamic, episode as dynamic) as s
 end function
 
 function St_Watched() as object
-    if m.watchedCache <> invalid and m.watchedPid = St_ActiveProfile().id then return m.watchedCache
-    data = St_ReadFile("watched_" + St_ActiveProfile().id)
+    pid = St_ActivePid()
+    if m.watchedCache <> invalid and m.watchedPid = pid then return m.watchedCache
+    data = St_ReadFile("watched_" + pid)
     if type(data) <> "roAssociativeArray" then data = {}
     m.watchedCache = data
-    m.watchedPid = St_ActiveProfile().id
+    m.watchedPid = pid
     return data
 end function
 
 sub St_SaveWatched(data as object)
     m.watchedCache = data
-    m.watchedPid = St_ActiveProfile().id
-    St_WriteFile("watched_" + St_ActiveProfile().id, data)
+    m.watchedPid = St_ActivePid()
+    St_WriteFile("watched_" + St_ActivePid(), data)
 end sub
 
 function St_IsWatched(id as string) as boolean
@@ -661,7 +674,7 @@ end function
 
 sub St_SetWatched(items as object, watched as boolean, manual = true as boolean)
     data = St_Watched()
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     ops = St_ReadFile("watchops_" + pid)
     if type(ops) <> "roArray" then ops = []
     tops = invalid
@@ -723,7 +736,7 @@ function St_ActiveProfileIndex() as integer
 end function
 
 function St_LibraryKey() as string
-    return "library_" + St_ActiveProfile().id
+    return "library_" + St_ActivePid()
 end function
 
 function St_Library() as object
@@ -890,7 +903,7 @@ function St_IntegIsProfile(k as string) as boolean
 end function
 
 function St_Integrations() as object
-    return St_IntegrationsFor(St_ActiveProfile().id)
+    return St_IntegrationsFor(St_ActivePid())
 end function
 
 function St_IntegrationsFor(pid as string) as object
@@ -1000,7 +1013,7 @@ function St_CaseFix(src as object, defaults as object, preferMixed as boolean) a
 end function
 
 sub St_SaveIntegrations(s as object)
-    St_SaveIntegrationsFor(St_ActiveProfile().id, s)
+    St_SaveIntegrationsFor(St_ActivePid(), s)
 end sub
 
 sub St_SaveIntegrationsFor(pid as string, s as object)
@@ -1136,6 +1149,7 @@ function St_IsTask() as boolean
 end function
 
 function St_VerField(name as string) as string
+    if name <> "" and Left(name, 4) <> "reg_" then return "stVerData"
     for each prefix in ["reg_library_", "reg_progress_", "reg_libops_"]
         if Left(name, Len(prefix)) = prefix then return "stVerBig"
     end for
@@ -1265,7 +1279,7 @@ function St_SubDelayClamp(ms as integer) as integer
 end function
 
 function St_SubDelayMap() as object
-    raw = St_ReadFile("subdelay_" + St_ActiveProfile().id)
+    raw = St_ReadFile("subdelay_" + St_ActivePid())
     map = {}
     if type(raw) = "roAssociativeArray" then map.Append(raw)
     return map
@@ -1304,11 +1318,11 @@ sub St_SaveSubDelay(videoId as string, ms as integer)
             map.Delete(oldest)
         end while
     end if
-    St_WriteFile("subdelay_" + St_ActiveProfile().id, map)
+    St_WriteFile("subdelay_" + St_ActivePid(), map)
 end sub
 
 function St_LinksKey() as string
-    return "links_" + St_ActiveProfile().id
+    return "links_" + St_ActivePid()
 end function
 
 function St_Links() as object
@@ -1369,13 +1383,18 @@ sub St_ClearBadges(pid as string)
         end if
     end for
     St_FileIndexSet("badges_" + pid, "")
-    St_Bump()
+    St_Bump("badges_" + pid)
 end sub
 
 function St_Pref(name as string) as dynamic
-    p = St_Prefs()
-    if p[name] <> invalid then return p[name]
-    return St_PlayerDefaults()[name]
+    hit = St_Memo("prefs")
+    if hit <> invalid then p = hit.val else p = St_Prefs()
+    value = p[name]
+    if value <> invalid then return value
+    if m.stDefaults = invalid then m.stDefaults = St_PlayerDefaults()
+    value = m.stDefaults[name]
+    if type(value) = "roArray" then return []
+    return value
 end function
 
 sub St_SetPref(name as string, value as dynamic)
@@ -1398,11 +1417,12 @@ sub Mask_Global()
     if St_IsTask() then return
     mode = Str_Of(St_Settings()["corners"])
     if mode = "" then mode = "auto"
+    if mode = "auto" and Perf_Light() then mode = "autolight"
     m.global.corners = mode
 end sub
 
 function St_SearchHistory() as object
-    list = St_Get("searches_" + St_ActiveProfile().id, [])
+    list = St_Get("searches_" + St_ActivePid(), [])
     if type(list) <> "roArray" then list = []
     return list
 end function
@@ -1414,7 +1434,7 @@ sub St_AddSearch(query as string)
     for each s in St_SearchHistory()
         if IsStr(s) and LCase(s) <> LCase(q) and out.Count() < 8 then out.Push(s)
     end for
-    St_Set("searches_" + St_ActiveProfile().id, out)
+    St_Set("searches_" + St_ActivePid(), out)
 end sub
 
 sub St_RemoveSearch(query as string)
@@ -1422,11 +1442,11 @@ sub St_RemoveSearch(query as string)
     for each s in St_SearchHistory()
         if IsStr(s) and s <> query then out.Push(s)
     end for
-    St_Set("searches_" + St_ActiveProfile().id, out)
+    St_Set("searches_" + St_ActivePid(), out)
 end sub
 
 sub St_ClearSearches()
-    St_Set("searches_" + St_ActiveProfile().id, [])
+    St_Set("searches_" + St_ActivePid(), [])
 end sub
 
 function Track_CwSource(integ as object) as string
@@ -1448,7 +1468,7 @@ function St_ProgressView() as object
     local = St_Progress()
     source = Track_CwSource(St_Integrations())
     if source = "" then return local
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     cache = St_ReadFile("tprogress_" + pid)
     if type(cache) <> "roAssociativeArray" or Str_Of(cache.source) <> source or type(cache.items) <> "roArray" then return local
     drops = St_ReadFile("tdrop_" + pid)
@@ -1476,7 +1496,7 @@ end function
 sub Track_DropProgress(metaId as string)
     source = Track_CwSource(St_Integrations())
     if source = "" then return
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     drops = St_ReadFile("tdrop_" + pid)
     if type(drops) <> "roAssociativeArray" then drops = {}
     drops[metaId] = St_Now()
@@ -1491,7 +1511,7 @@ sub Track_DropProgress(metaId as string)
 end sub
 
 sub Track_QueueOp(op as object)
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     ops = St_ReadFile("tops_" + pid)
     if type(ops) <> "roArray" then ops = []
     ops.Push(op)
@@ -1506,7 +1526,7 @@ sub Track_QueueOp(op as object)
 end sub
 
 function Track_Watchlist() as object
-    cache = St_ReadFile("tlib_" + St_ActiveProfile().id)
+    cache = St_ReadFile("tlib_" + St_ActivePid())
     if type(cache) = "roAssociativeArray" and type(cache.rows) = "roArray"
         for each r in cache.rows
             if type(r) = "roAssociativeArray" and Str_Of(r.key) = "watchlist" and type(r.items) = "roArray" then return r.items
@@ -1523,7 +1543,7 @@ function Track_InWatchlist(id as string) as boolean
 end function
 
 function Track_ToggleWatchlist(source as string, entry as object) as boolean
-    pid = St_ActiveProfile().id
+    pid = St_ActivePid()
     cache = St_ReadFile("tlib_" + pid)
     if type(cache) <> "roAssociativeArray" or type(cache.rows) <> "roArray" then cache = { source: source, at: 0, rows: [] }
     row = invalid

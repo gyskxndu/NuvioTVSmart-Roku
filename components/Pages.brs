@@ -136,6 +136,10 @@ sub applyRowSizes(rows as object)
         heights.Push(380)
         labels.Push(true)
     end if
+    sig = FormatJson([sizes, heights, labels])
+    if m.rowSigs = invalid then m.rowSigs = {}
+    if m.rowSigs[rows.id] = sig then return
+    m.rowSigs[rows.id] = sig
     rows.rowItemSize = sizes
     rows.rowHeights = heights
     rows.showRowLabel = labels
@@ -530,7 +534,7 @@ sub buildLibrary()
     rows = invalid
     source = Track_LibSource(St_Integrations())
     if source <> ""
-        cache = St_ReadFile("tlib_" + St_ActiveProfile().id)
+        cache = St_ReadFile("tlib_" + St_ActivePid())
         if type(cache) = "roAssociativeArray" and Str_Of(cache.source) = source and type(cache.rows) = "roArray" then rows = cache.rows
     end if
     if rows = invalid then rows = Library_ByKind(St_Library())
@@ -693,6 +697,14 @@ sub onSearchText()
 end sub
 
 sub onSearchTimer()
+    try
+        onSearchTimer_Safe()
+    catch e
+        Ui_Crash("onSearchTimer", e)
+    end try
+end sub
+
+sub onSearchTimer_Safe()
     m.lastAct = "onSearchTimer"
     query = m.keyboard.text.Trim()
     if Len(query) >= 2 and query <> m.lastQuery then runSearch(query)
@@ -730,6 +742,14 @@ sub runSearch(query as string)
 end sub
 
 sub onSearchRow(event as object)
+    try
+        onSearchRow_Safe(event)
+    catch e
+        Ui_Crash("onSearchRow", e)
+    end try
+end sub
+
+sub onSearchRow_Safe(event as object)
     m.lastAct = "onSearchRow"
     task = event.getRoSGNode()
     if m.searchTask = invalid or not task.isSameNode(m.searchTask) then return
@@ -751,6 +771,14 @@ sub onSearchRow(event as object)
 end sub
 
 sub onSearchDone(event as object)
+    try
+        onSearchDone_Safe(event)
+    catch e
+        Ui_Crash("onSearchDone", e)
+    end try
+end sub
+
+sub onSearchDone_Safe(event as object)
     m.lastAct = "onSearchDone"
     task = event.getRoSGNode()
     if m.searchTask = invalid or not task.isSameNode(m.searchTask) then return

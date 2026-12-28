@@ -10,7 +10,7 @@ function Iptv_All() as object
 end function
 
 function Iptv_Pid() as string
-    return Str_Of(St_ActiveProfile().id)
+    return Str_Of(St_ActivePid())
 end function
 
 function Iptv_Visible(lst as object, pid as string) as boolean

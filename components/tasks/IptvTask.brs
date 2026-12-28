@@ -1,5 +1,23 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    mode = m.top.mode
+    if mode = "load"
+        if type(m.top.channels) <> "roAssociativeArray" then m.top.channels = { ok: false, errors: [text], count: 0 }
+        m.top.result = { mode: "epg", ok: false, count: 0, none: true, error: text }
+    else if mode = "guide"
+        token = ""
+        if type(m.top.params) = "roAssociativeArray" then token = Str_Of(m.top.params.token)
+        m.top.result = { mode: "guide", ok: false, guide: {}, none: [], token: token }
+    else if mode = "vodCandidates"
+        m.top.result = { mode: mode, list: [] }
+    else if mode = "art"
+        m.top.result = { mode: mode, art: {} }
+    else
+        m.top.result = { mode: mode, id: "" }
+    end if
 end sub
 
 sub execute()

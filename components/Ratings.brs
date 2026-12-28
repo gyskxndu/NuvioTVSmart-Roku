@@ -49,7 +49,7 @@ function Rate_IdsFor(metaId as string) as object
 end function
 
 function Rate_File() as string
-    return "rates_" + St_ActiveProfile().id
+    return "rates_" + St_ActivePid()
 end function
 
 function Rate_Cache() as object

@@ -36,7 +36,7 @@ function Http_FetchHook(urls as object, timeoutMs as integer, metaLimit as integ
     codes = []
     for i = 0 to urls.Count() - 1
         data.Push(invalid)
-        diag.Push(L("Sin respuesta"))
+        diag.Push("")
         codes.Push(0)
     end for
     port = CreateObject("roMessagePort")
@@ -47,14 +47,14 @@ function Http_FetchHook(urls as object, timeoutMs as integer, metaLimit as integ
         while active.Count() < concurrency and nextIndex < urls.Count()
             job = urls[nextIndex]
             if type(job) = "roAssociativeArray"
-                t = Http_Transfer(job.url, port)
+                t = Http_Transfer(Str_Of(job.url), port)
                 if type(job.headers) = "roAssociativeArray"
                     for each k in job.headers
                         t.AddHeader(k, job.headers[k])
                     end for
                 end if
             else
-                t = Http_Transfer(job, port)
+                t = Http_Transfer(Str_Of(job), port)
             end if
             if t.AsyncGetToString()
                 active[t.GetIdentity().ToStr()] = { transfer: t, index: nextIndex, started: clock.TotalMilliseconds() }

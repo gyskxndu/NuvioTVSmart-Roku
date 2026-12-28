@@ -7,5 +7,9 @@
         <field id="quick" type="boolean" value="false" />
         <field id="slots" type="integer" value="3" />
     </interface>
+    <script type="text/brightscript" uri="pkg:/components/tasks/Guard.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/components/I18n.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/tasks/PosterCacheTask.brs" />
 </component>

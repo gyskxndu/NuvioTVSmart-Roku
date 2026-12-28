@@ -73,6 +73,14 @@ sub onListBack()
 end sub
 
 sub onListSelected()
+    try
+        onListSelected_Safe()
+    catch e
+        Ui_Crash("onListSelected", e)
+    end try
+end sub
+
+sub onListSelected_Safe()
     m.lastAct = "onListSelected"
     if m.busy or m.stack.Count() = 0 then return
     top = m.stack.Peek()
@@ -121,7 +129,7 @@ function addonName(base as string) as string
     for each entry in m.manifests
         if entry.base = base then return entry.name
     end for
-    re = CreateObject("roRegex", "^https?://([^/]+)", "i")
+    re = Re_Of("^https?://([^/]+)", "i")
     found = re.Match(base)
     if found.Count() > 1 then return found[1]
     return base
@@ -474,7 +482,7 @@ sub handleKeyboard(kind as string, text as string, data as object)
         return
     end if
     if kind = "regex"
-        if text <> "" and CreateObject("roRegex", text, "i") = invalid
+        if text <> "" and Re_Of(text, "i") = invalid
             showMessage(L("Patrón no válido"), L("Revisa el patrón regex. Ejemplo: 4K|2160p|Remux"))
             return
         end if

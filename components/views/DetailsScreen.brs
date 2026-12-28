@@ -112,8 +112,10 @@ sub render()
 end sub
 
 sub onExtra()
+    m.epLive = {}
     m.global.setField("uiAct", "DetailsScreen.onExtra")
-    ex = m.top.extra
+    m.extra = m.top.extra
+    ex = m.extra
     m.lower.removeChildrenIndex(m.lower.getChildCount(), 0)
     m.seasonNodes = []
     m.epNodes = []
@@ -252,118 +254,151 @@ sub buildEpisodes()
     if m.epGroup = invalid then return
     m.epGroup.removeChildrenIndex(m.epGroup.getChildCount(), 0)
     m.epNodes = []
-    seasons = m.top.extra.seasons
+    m.epLive = {}
+    seasons = m.extra.seasons
     eps = seasons[m.seasonIndex].episodes
     if type(eps) <> "roArray" then eps = []
-    accent = m.top.accent
-    hide = Bool_Of(m.top.extra.hideSpoilers, false)
-    for i = 0 to eps.Count() - 1
-        e = eps[i]
-        spoil = hide and Ep_Spoiler(e)
-        g = m.epGroup.createChild("Group")
-        g.translation = [i * 478, 0]
-        frame = g.createChild("Poster")
-        frame.uri = "pkg:/images/card.9.png"
-        frame.width = 448
-        frame.height = 252
-        frame.blendColor = "0x1E1E22FF"
-        mask = g.createChild("MaskGroup")
-        mask.maskUri = "pkg:/images/mask_landscape.png"
-        Mask_Apply(mask, 448, 252)
-        pic = mask.createChild("Poster")
-        pic.width = 448
-        pic.height = 252
-        pic.loadWidth = 448
-        pic.loadHeight = 252
-        pic.loadDisplayMode = "scaleToZoom"
-        pic.uri = Ep_Thumb(e, spoil, 448, 252)
-        Mask_Caps(g, 448, 252, 22, "0x0C0C0FFF")
-        ring = g.createChild("Poster")
-        ring.uri = "pkg:/images/iring.9.png"
-        ring.width = 448
-        ring.height = 252
-        ring.translation = [0, 0]
-        ring.blendColor = accent
-        ring.visible = false
-        progress = 0.0
-        if e.progress <> invalid then progress = e.progress
-        if progress > 0.01
-            track = g.createChild("Rectangle")
-            track.translation = [16, 232]
-            track.width = 416
-            track.height = 6
-            track.color = "0xFFFFFF40"
-            bar = g.createChild("Rectangle")
-            bar.translation = [16, 232]
-            if progress > 1 then progress = 1
-            bar.width = Int(416 * progress)
-            bar.height = 6
-            bar.color = accent
-        end if
-        if e.watched = true
-            dot = g.createChild("Poster")
-            dot.uri = "pkg:/images/c/d38.png"
-            dot.width = 38
-            dot.height = 38
-            dot.blendColor = accent
-            dot.translation = [398, 12]
-            chk = g.createChild("Poster")
-            chk.uri = "pkg:/images/s/ic_check_s_26.png"
-            chk.width = 26
-            chk.height = 26
-            chk.blendColor = "0x0D0D0DFF"
-            chk.translation = [404, 18]
-        end if
-        t = g.createChild("Label")
-        t.font = "font:SmallBoldSystemFont"
-        t.font.size = 28
-        t.color = "0xFFFFFFFF"
-        t.translation = [0, 270]
-        t.width = 448
-        t.text = Str_Of(e.code) + "  " + Str_Of(e.name)
-        d = g.createChild("Label")
-        d.font = "font:SmallestSystemFont"
-        d.font.size = 22
-        d.color = "0xA6A6A6FF"
-        d.translation = [0, 310]
-        d.width = 448
-        d.height = 96
-        d.wrap = true
-        d.maxLines = 3
-        d.text = Ep_Overview(e, spoil)
-        infoX = 0
-        if Str_Of(e.rating) <> ""
-            star = g.createChild("Poster")
-            star.uri = "pkg:/images/ic_star.png"
-            star.width = 20
-            star.height = 20
-            star.blendColor = "0xF5C518FF"
-            star.translation = [0, 417]
-            rate = g.createChild("Label")
-            rate.font = "font:SmallestBoldSystemFont"
-            rate.font.size = 21
-            rate.color = "0xE6E6E6FF"
-            rate.translation = [26, 416]
-            rate.text = Str_Of(e.rating)
-            infoX = 26 + Int(rate.boundingRect().width) + 14
-        end if
-        info = g.createChild("Label")
-        info.font = "font:SmallestSystemFont"
-        info.font.size = 21
-        info.color = "0x808080FF"
-        info.translation = [infoX, 416]
-        info.width = 448 - infoX
-        info.text = Str_Of(e.meta)
-        m.epNodes.Push({ ring: ring, id: Str_Of(e.id) })
+    m.epData = eps
+    for each e in eps
+        m.epNodes.Push({ ring: invalid, group: invalid, id: Str_Of(e.id) })
     end for
     if m.epIndex >= m.epNodes.Count() then m.epIndex = 0
+    Episodes_Window()
+end sub
+
+sub Episodes_Window()
+    if m.epGroup = invalid or m.epNodes.Count() = 0 then return
+    center = 0
+    if m.zone = "episodes" then center = m.epIndex
+    first = center - 4
+    if first < 0 then first = 0
+    last = center + 7
+    if last > m.epNodes.Count() - 1 then last = m.epNodes.Count() - 1
+    for each key in m.epLive.Keys()
+        i = m.epLive[key]
+        if i < first - 3 or i > last + 3
+            m.epGroup.removeChild(m.epNodes[i].group)
+            m.epNodes[i].group = invalid
+            m.epNodes[i].ring = invalid
+            m.epLive.Delete(key)
+        end if
+    end for
+    for i = first to last
+        if m.epNodes[i].group = invalid
+            Episode_Node(i)
+            m.epLive[i.ToStr()] = i
+        end if
+    end for
+end sub
+
+sub Episode_Node(i as integer)
+    accent = m.top.accent
+    hide = Bool_Of(m.extra.hideSpoilers, false)
+    e = m.epData[i]
+    spoil = hide and Ep_Spoiler(e)
+    g = m.epGroup.createChild("Group")
+    g.translation = [i * 478, 0]
+    frame = g.createChild("Poster")
+    frame.uri = "pkg:/images/card.9.png"
+    frame.width = 448
+    frame.height = 252
+    frame.blendColor = "0x1E1E22FF"
+    mask = g.createChild("MaskGroup")
+    mask.maskUri = "pkg:/images/mask_landscape.png"
+    Mask_Apply(mask, 448, 252)
+    pic = mask.createChild("Poster")
+    pic.width = 448
+    pic.height = 252
+    pic.loadWidth = 448
+    pic.loadHeight = 252
+    pic.loadDisplayMode = "scaleToZoom"
+    pic.uri = Ep_Thumb(e, spoil, 448, 252)
+    Mask_Caps(g, 448, 252, 22, "0x0C0C0FFF")
+    ring = g.createChild("Poster")
+    ring.uri = "pkg:/images/iring.9.png"
+    ring.width = 448
+    ring.height = 252
+    ring.translation = [0, 0]
+    ring.blendColor = accent
+    ring.visible = false
+    progress = 0.0
+    if e.progress <> invalid then progress = e.progress
+    if progress > 0.01
+        track = g.createChild("Rectangle")
+        track.translation = [16, 232]
+        track.width = 416
+        track.height = 6
+        track.color = "0xFFFFFF40"
+        bar = g.createChild("Rectangle")
+        bar.translation = [16, 232]
+        if progress > 1 then progress = 1
+        bar.width = Int(416 * progress)
+        bar.height = 6
+        bar.color = accent
+    end if
+    if e.watched = true
+        dot = g.createChild("Poster")
+        dot.uri = "pkg:/images/c/d38.png"
+        dot.width = 38
+        dot.height = 38
+        dot.blendColor = accent
+        dot.translation = [398, 12]
+        chk = g.createChild("Poster")
+        chk.uri = "pkg:/images/s/ic_check_s_26.png"
+        chk.width = 26
+        chk.height = 26
+        chk.blendColor = "0x0D0D0DFF"
+        chk.translation = [404, 18]
+    end if
+    t = g.createChild("Label")
+    t.font = "font:SmallBoldSystemFont"
+    t.font.size = 28
+    t.color = "0xFFFFFFFF"
+    t.translation = [0, 270]
+    t.width = 448
+    t.text = Str_Of(e.code) + "  " + Str_Of(e.name)
+    d = g.createChild("Label")
+    d.font = "font:SmallestSystemFont"
+    d.font.size = 22
+    d.color = "0xA6A6A6FF"
+    d.translation = [0, 310]
+    d.width = 448
+    d.height = 96
+    d.wrap = true
+    d.maxLines = 3
+    d.text = Ep_Overview(e, spoil)
+    infoX = 0
+    if Str_Of(e.rating) <> ""
+        star = g.createChild("Poster")
+        star.uri = "pkg:/images/ic_star.png"
+        star.width = 20
+        star.height = 20
+        star.blendColor = "0xF5C518FF"
+        star.translation = [0, 417]
+        rate = g.createChild("Label")
+        rate.font = "font:SmallestBoldSystemFont"
+        rate.font.size = 21
+        rate.color = "0xE6E6E6FF"
+        rate.translation = [26, 416]
+        rate.text = Str_Of(e.rating)
+        infoX = 26 + Int(rate.boundingRect().width) + 14
+    end if
+    info = g.createChild("Label")
+    info.font = "font:SmallestSystemFont"
+    info.font.size = 21
+    info.color = "0x808080FF"
+    info.translation = [infoX, 416]
+    info.width = 448 - infoX
+    info.text = Str_Of(e.meta)
+    m.epNodes[i].ring = ring
+    m.epNodes[i].group = g
 end sub
 
 sub buildRow()
     if m.castGroup = invalid then return
     m.castGroup.removeChildrenIndex(m.castGroup.getChildCount(), 0)
     m.castNodes = []
-    ex = m.top.extra
+    ex = m.extra
     tabId = m.tabs[m.tabIndex].id
     if tabId = "cast"
         m.rowStep = 200
@@ -582,9 +617,13 @@ sub paintLower()
             n.label.color = "0xB3B3B3FF"
         end if
     end for
-    for i = 0 to m.epNodes.Count() - 1
-        m.epNodes[i].ring.visible = m.zone = "episodes" and i = m.epIndex
-    end for
+    Episodes_Window()
+    if m.epLive <> invalid
+        for each key in m.epLive
+            i = m.epLive[key]
+            m.epNodes[i].ring.visible = m.zone = "episodes" and i = m.epIndex
+        end for
+    end if
     if m.epGroup <> invalid
         first = m.epIndex - 2
         if first < 0 then first = 0
@@ -945,7 +984,7 @@ end function
 
 
 function Opts_Episode() as dynamic
-    seasons = m.top.extra.seasons
+    seasons = m.extra.seasons
     if type(seasons) <> "roArray" or m.seasonIndex >= seasons.Count() then return invalid
     eps = seasons[m.seasonIndex].episodes
     if type(eps) <> "roArray" or m.epIndex >= eps.Count() then return invalid
@@ -968,7 +1007,7 @@ end sub
 sub Opts_Build()
     e = Opts_Episode()
     if e = invalid then return
-    seasons = m.top.extra.seasons
+    seasons = m.extra.seasons
     eps = seasons[m.seasonIndex].episodes
     allSeen = true
     for each x in eps
@@ -986,7 +1025,7 @@ sub Opts_Build()
         acts.Push({ id: "seasonon", icon: "ic_episodes", label: L("Marcar temporada como vista") })
     end if
     if m.epIndex > 0 then acts.Push({ id: "prev", icon: "ic_check", label: L("Marcar anteriores de esta temporada como vistos") })
-    if m.top.extra.rateEp = true
+    if m.extra.rateEp = true
         if ToInt(e.mine, 0) > 0
             acts.Push({ id: "rate", icon: "ic_star", label: L("Tu calificación") + "  " + ToInt(e.mine, 0).ToStr() + "/10" })
         else
@@ -1010,7 +1049,7 @@ sub Opts_Build()
     art.loadWidth = 1280
     art.loadHeight = 720
     art.loadDisplayMode = "scaleToZoom"
-    spoil = Bool_Of(m.top.extra.hideSpoilers, false) and Ep_Spoiler(e)
+    spoil = Bool_Of(m.extra.hideSpoilers, false) and Ep_Spoiler(e)
     art.uri = Ep_Thumb(e, spoil, 1280, 720)
     left = o.createChild("Poster")
     left.width = 1500

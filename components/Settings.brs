@@ -213,7 +213,7 @@ function Settings_Model() as object
     url = Net_ServerUrl()
     host = L("No configurado")
     if integ.nuvioUrl <> ""
-        re = CreateObject("roRegex", "^https?://([^/]+)", "i")
+        re = Re_Of("^https?://([^/]+)", "i")
         found = re.Match(integ.nuvioUrl)
         if found.Count() > 1 then host = found[1]
         if integ.nuvioUrl = Config_NuvioServer() then host = L("Oficial") + " (" + host + ")"
@@ -480,7 +480,7 @@ function Settings_Model() as object
     place = L("Abajo")
     if Set_Pref(prefs, defaults, "badgePlace") = "top" then place = L("Arriba")
     sources.rows.Push(Set_Row("badgePlace", L("Posición de los badges"), "", place))
-    rulesCount = St_Badges(St_ActiveProfile().id).Count()
+    rulesCount = St_Badges(St_ActivePid()).Count()
     fusionDesc = L("No tienes reglas importadas. Se traen de tu cuenta de Nuvio o desde el celular.")
     if rulesCount > 0 then fusionDesc = rulesCount.ToStr() + L(" reglas importadas.")
     sources.rows.Push(Set_Toggle("fusionBadges", L("Badges Fusion"), fusionDesc, Bool_Of(Set_Pref(prefs, defaults, "fusionBadges"), true)))
@@ -621,6 +621,14 @@ sub onSettingsBack()
 end sub
 
 sub onSettingsEvent()
+    try
+        onSettingsEvent_Safe()
+    catch e
+        Ui_Crash("onSettingsEvent", e)
+    end try
+end sub
+
+sub onSettingsEvent_Safe()
     m.lastAct = "onSettingsEvent"
     ev = m.settings.event
     if ev = invalid or m.busy then return

@@ -18,17 +18,26 @@ sub partyLoop()
     m.lastCmd = 0
     m.rtPath = ""
     m.rtDead = false
-    Nuvio_Ensure()
-    first = m.top.command
-    if type(first) = "roAssociativeArray" then Party_Run(first)
+    try
+        Nuvio_Ensure()
+        first = m.top.command
+        if type(first) = "roAssociativeArray" then Party_Run(first)
+    catch e
+        Dbg_Log("party error " + Str_Of(e.message))
+        m.top.result = { type: "error", error: "network", serverNow: Party_LocalMs() + m.offset }
+    end try
     while true
         msg = wait(2500, port)
-        if type(msg) = "roSGNodeEvent"
-            Party_Run(msg.getData())
-        else if m.partyId <> ""
-            Party_Clock(false)
-            Party_Emit("snapshot", Party_Rpc("watch_party_heartbeat", { p_party_id: m.partyId, p_device_id: St_ClientId() }), "poll")
-        end if
+        try
+            if type(msg) = "roSGNodeEvent"
+                Party_Run(msg.getData())
+            else if m.partyId <> ""
+                Party_Clock(false)
+                Party_Emit("snapshot", Party_Rpc("watch_party_heartbeat", { p_party_id: m.partyId, p_device_id: St_ClientId() }), "poll")
+            end if
+        catch e
+            Dbg_Log("party error " + Str_Of(e.message))
+        end try
     end while
 end sub
 

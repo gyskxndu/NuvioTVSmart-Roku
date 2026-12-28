@@ -1,5 +1,11 @@
 sub init()
-    m.top.functionName = "execute"
+    m.top.functionName = "Guard_Run"
+end sub
+
+sub Guard_Fail(text as string)
+    m.top.crashed = true
+    m.top.folderFails = [text]
+    m.top.content = CreateObject("roSGNode", "ContentNode")
 end sub
 
 sub execute()
@@ -10,7 +16,7 @@ sub execute()
     addons = St_Addons()
     prefs = St_Prefs()
     m.prefs = prefs
-    m.cachePath = "cachefs:/home_" + St_ActiveProfile().id + ".json"
+    m.cachePath = "cachefs:/home_" + St_ActivePid() + ".json"
     cache = Home_ReadCache(addons)
     cachedManifests = {}
     if cache <> invalid
@@ -21,7 +27,7 @@ sub execute()
         m.top.failed = 0
         m.top.manifests = cache.manifests
         m.top.catalogs = cache.catalogs
-        m.top.early = { rows: cache.rows, cols: true }
+        m.top.early = { rows: cache.rows, cols: true, first: true }
     end if
 
     manifestUrls = []
@@ -226,6 +232,7 @@ sub Home_OnResult(index as integer, data as object, diag as object)
     c = m.visible[index]
     status = diag[index]
     if status = "ok" then status = L("Sin títulos")
+    if status = "" then status = L("Sin respuesta")
     row = { key: c.key, name: c.name, kind: c.kind, shape: "poster", items: [] }
     parsed = data[index]
     if type(parsed) = "roAssociativeArray" and type(parsed.metas) = "roArray" and parsed.metas.Count() > 0
@@ -248,6 +255,7 @@ end sub
 
 sub Home_Stall()
     if not m.progressive then return
+    if m.earlyHeld = true then Home_Early(false)
     if m.clock.TotalMilliseconds() < 4000 then return
     if m.clock.TotalMilliseconds() - m.lastShown < 2500 then return
     Home_Early(true)
@@ -271,16 +279,23 @@ sub Home_Early(stalled as boolean)
         end while
     end if
     if prefix = m.shownPrefix then return
+    sent = Bool_Of(m.earlySent, false)
+    if sent and prefix < m.rowData.Count() and m.clock.TotalMilliseconds() - m.lastShown < 700
+        m.earlyHeld = true
+        return
+    end if
+    m.earlyHeld = false
     rows = []
-    for i = 0 to prefix - 1
+    for i = m.shownPrefix to prefix - 1
         r = m.rowData[i]
         if r <> invalid and r.items.Count() > 0 then rows.Push(r)
     end for
     if not stalled and rows.Count() < 2 and prefix < m.rowData.Count() and m.clock.TotalMilliseconds() < 4000 then return
     if rows.Count() = 0 then return
+    m.earlySent = true
     m.shownPrefix = prefix
     m.lastShown = m.clock.TotalMilliseconds()
-    m.top.early = { rows: rows, cols: false }
+    m.top.early = { rows: rows, cols: false, first: not sent }
 end sub
 
 function Home_Signature(addons as object) as string
