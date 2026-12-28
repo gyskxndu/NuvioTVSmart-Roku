@@ -1711,6 +1711,7 @@ sub showKeyboard(kind as string, title as string, text as string, data as object
     editBox = dlg.textEditBox
     if editBox <> invalid
         editBox.maxTextLength = 600
+        if kind = "nuvioPass" or kind = "srvPass" then editBox.secureMode = true
         editBox.cursorPosition = Len(text)
     end if
 end sub

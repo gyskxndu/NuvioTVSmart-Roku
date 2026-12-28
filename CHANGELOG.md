@@ -29,6 +29,9 @@ Changes made in this fork on 2026-12-28, on top of 0.2.2. No features were remov
 - While more sources were loading, the focus could jump to a different source than the one you were on.
 - If Roku warns about low memory, the channel frees its caches.
 - Nuvio account sign-in with email from a build made from this source: the official server's address was blank. The channel now reads the server's public settings from it.
+- **Sign in with email on the TV** in **Settings → Account**, without the phone page. Password boxes hide what you type.
+- The phone page says why a request failed, and the log notes each request it gets (never what you typed).
+- Reading some saved yes/no settings could fail right after signing in.
 - 98 references to functions that weren't available in the component that used them.
 
 ## [0.2.2] - 2026-12-22

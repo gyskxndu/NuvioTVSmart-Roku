@@ -320,14 +320,14 @@ async function act(body, okText) {
   try {
     body.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const data = await request('/api/action', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: ascii(body)}, 3);
-    if (data.state) { state = data.state; render(); }
+    if (data.state) { state = data.state; try { render(); } catch (e) { console.error(e); } }
     if (!data.ok) { toast(data.error || 'Algo sali\u00f3 mal.', true); return false; }
     const text = data.message || okText;
     if (text) toast(text);
     if (data.reload && !['theme', 'search', 'nuvioLogin', 'iptv'].includes(data.what)) { setTimeout(() => load(true), 4000); setTimeout(() => load(true), 9000); }
     return true;
   } catch (e) {
-    toast('No se pudo conectar con el Roku. Revisa que la app est\u00e9 abierta.', true);
+    toast('No se pudo conectar con el Roku. Revisa que la app est\u00e9 abierta.' + ' (' + ((e && e.message) || e) + ')', true);
     return false;
   }
 }

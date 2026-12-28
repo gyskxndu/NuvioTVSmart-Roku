@@ -231,7 +231,7 @@ function Settings_Model() as object
         account.rows.Push(Set_Row("nuvioLogout", L("Cerrar sesión"), L("Tus datos locales se conservan."), ""))
     else
         account.rows.Push(Set_Row("nuvioLogin", L("Iniciar sesión con QR"), L("Escanea el código con tu celular y aprueba el acceso a este Roku."), ""))
-        account.rows.Push(Set_Row("nuvioEmailHelp", L("Iniciar sesión con correo"), L("Se hace desde el celular, en la página de configuración."), ""))
+        account.rows.Push(Set_Row("nuvioEmail", L("Iniciar sesión con correo"), L("Escribe tu correo y contraseña en esta TV."), ""))
     end if
     account.rows.Push(Set_Row("nuvioServer", L("Servidor de Nuvio"), L("Usa el servidor oficial. Desde el celular puedes cambiarlo por uno propio."), host))
     account.rows.Push(Set_Row("phone", L("Configurar desde el celular"), L("Abre esta dirección en un celular conectado al mismo wifi."), url))
@@ -659,7 +659,9 @@ sub onSettingsEvent_Safe()
     end if
     if row = "nuvioLogin"
         Auth_Open("settings")
-    else if row = "nuvioEmailHelp" or row = "nuvioServer" or row = "phone"
+    else if row = "nuvioEmail"
+        showKeyboard("nuvioMail", L("Correo de tu cuenta de Nuvio"), "", {})
+    else if row = "nuvioServer" or row = "phone"
         openMenu("phone", {})
     else if row = "nuvioSync"
         startNuvioSync()

@@ -234,6 +234,14 @@ function Conn_Keyboard(kind as string, text as string, data as dynamic) as boole
         showKeyboard("srvPass", L("Contraseña"), "", data)
         return true
     end if
+    if kind = "nuvioMail"
+        showKeyboard("nuvioPass", L("Contraseña"), "", { email: text.Trim() })
+        return true
+    end if
+    if kind = "nuvioPass"
+        Conn_Run("nuvioEmail", { email: Str_Of(data.email), password: text }, L("Conectando..."))
+        return true
+    end if
     if kind = "srvPass"
         f = m.srvForm
         if f = invalid then return true
@@ -266,6 +274,10 @@ sub onConnDone(event as object)
         return
     end if
     refreshSettings()
+    if mode = "nuvioEmail"
+        startNuvioSync()
+        return
+    end if
     if mode = "srvSignIn" or mode = "srvRefresh"
         m.needsReload = true
         m.srvForm = invalid

@@ -174,6 +174,8 @@ function Nuvio_EmailLogin(email as string, password as string) as object
         St_SetIntegration("nuvioEmail", email)
         return { ok: true }
     end if
+    Dbg_Log("nuvio email sign in code=" + r.code.ToStr())
+    if r.code <= 0 or r.code = 429 or r.code >= 500 then return { ok: false, error: L("No se pudo conectar con el servidor de Nuvio. Revisa la conexión a internet del Roku.") + " (" + r.code.ToStr() + ")" }
     return { ok: false, error: L("Correo o contraseña incorrectos.") }
 end function
 
@@ -311,7 +313,7 @@ function Nuvio_Sync() as object
     Nuvio_Ensure()
     integ = St_Integrations()
     if not Nuvio_Configured(integ) or integ.nuvioAccess = "" then return { ok: false, error: L("No has iniciado sesión en Nuvio.") }
-    if St_SyncDirty(St_ActivePid()).Count() > 0 or St_Get("profilesDirty", false) = true then Nuvio_Push()
+    if St_SyncDirty(St_ActivePid()).Count() > 0 or Bool_Of(St_Get("profilesDirty", false), false) then Nuvio_Push()
     rows = Nuvio_Rpc("sync_pull_profiles", {})
     if type(rows) <> "roArray" then return { ok: false, error: L("No se pudieron leer tus perfiles de Nuvio.") }
     profiles = []
@@ -1110,7 +1112,7 @@ function Nuvio_Push() as object
     integ = St_Integrations()
     if not Nuvio_Configured(integ) or integ.nuvioAccess = "" then return { ok: false, error: L("No has iniciado sesión en Nuvio.") }
     profilesDone = false
-    if St_Get("profilesDirty", false) = true and Nuvio_PushProfiles()
+    if Bool_Of(St_Get("profilesDirty", false), false) and Nuvio_PushProfiles()
         St_Set("profilesDirty", false)
         St_Set("profilesGone", [])
         profilesDone = true

@@ -370,7 +370,7 @@ function St_Prefs() as object
     if type(p) <> "roAssociativeArray" then p = {}
     p = St_CaseFix(p, St_PlayerDefaults(), true)
     migrated = "subLangMigrated_" + St_ActivePid()
-    if St_Get(migrated, false) <> true
+    if not Bool_Of(St_Get(migrated, false), false)
         if p.subLang = "spa"
             p.subLang = "system"
             St_Set(St_PrefsKey(), p)
@@ -953,13 +953,13 @@ end function
 
 sub St_IntegMigrate()
     if m.integMigrated = true then return
-    if St_Get("integMigrated2", false) = true
+    if Bool_Of(St_Get("integMigrated2", false), false)
         m.integMigrated = true
         return
     end if
     raw = St_Get("integrations", invalid)
     if type(raw) <> "roAssociativeArray" then raw = {}
-    first = St_Get("integMigrated", false) <> true
+    first = not Bool_Of(St_Get("integMigrated", false), false)
     copy = {}
     for each k in St_IntegCopyKeys()
         copy[LCase(k)] = true

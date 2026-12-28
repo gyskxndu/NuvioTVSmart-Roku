@@ -161,9 +161,13 @@ sub Srv_Route(sock as object, req as object)
             Srv_Send(sock, "200 OK", jsonType, m.lastReply)
             return
         end if
+        what = ""
+        if type(body) = "roAssociativeArray" then what = Str_Of(body.action)
+        Dbg_Log("page action " + what)
         result = Srv_Apply(body)
         result.state = Srv_State()
         reply = Srv_Json(result)
+        Dbg_Log("page action done " + what + " ok=" + result.ok.ToStr() + " bytes=" + Len(reply).ToStr())
         m.lastRid = rid
         m.lastReply = reply
         Srv_Send(sock, "200 OK", jsonType, reply)
